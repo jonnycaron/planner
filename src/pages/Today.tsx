@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import type { Task, Habit, HabitLog, Client } from '../types/database'
@@ -17,188 +17,113 @@ const TOMORROW = _tom.toISOString().split('T')[0]
 const DAY_LABEL = new Date().toLocaleDateString('en-GB', {
   weekday: 'long', day: 'numeric', month: 'long',
 })
+const DAY_TYPE = [1, 3].includes(TODAY_DOW) ? 'office day' : TODAY_DOW <= 4 ? 'WFH' : 'weekend'
 
-const POC_COLORS: Record<string, string> = {
-  'Discovery':   'bg-blue-100 text-blue-700',
-  'Active POC':  'bg-indigo-100 text-indigo-700',
-  'POV':         'bg-purple-100 text-purple-700',
-  'Proposal':    'bg-amber-100 text-amber-700',
-  'Closed Won':  'bg-emerald-100 text-emerald-700',
-  'Closed Lost': 'bg-red-100 text-red-700',
-  'Nurture':     'bg-slate-100 text-slate-600',
+// ── Organic styling helpers ─────────────────────────────────
+
+const AVATAR_PALETTES = [
+  { bg: 'bg-organic-accent-200',   text: 'text-organic-accent-800'   },
+  { bg: 'bg-organic-accent-2-200', text: 'text-organic-accent-2-800' },
+  { bg: 'bg-organic-neutral-200',  text: 'text-organic-neutral-800'  },
+]
+
+const ORG_POC: Record<string, string> = {
+  'Active POC':  'bg-organic-accent-100 text-organic-accent-800',
+  'POV':         'bg-organic-accent-100 text-organic-accent-800',
+  'Proposal':    'bg-organic-neutral-100 text-organic-neutral-800',
+  'Closed Won':  'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Nurture':     'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Closed Lost': 'bg-organic-neutral-200 text-organic-neutral-700',
+  'Discovery':   'border border-organic-accent text-organic-accent',
 }
 
-// ── Helpers ────────────────────────────────────────────────
-
-function priorityColor(p: Task['priority']) {
-  if (p === 'high')   return 'bg-red-100 text-red-700'
-  if (p === 'medium') return 'bg-amber-100 text-amber-700'
-  return 'bg-slate-100 text-slate-500'
+function orgPriorityTag(p: Task['priority']): string {
+  if (p === 'high')   return 'bg-organic-accent-100 text-organic-accent-800'
+  if (p === 'medium') return 'bg-organic-neutral-100 text-organic-neutral-800'
+  return 'border border-organic-accent text-organic-accent'
 }
 
-function isOverdue(due: string | null) {
-  return due && due < TODAY
+const CARD_STYLE = {
+  background: 'var(--color-surface)',
+  borderRadius: 'calc(var(--radius-lg) * 1.15)',
+  boxShadow: 'var(--shadow-sm)',
+  padding: 'var(--space-4)',
 }
 
-const BUCKET_PILL: Record<string, string> = {
-  relationship: 'bg-purple-100 text-purple-700',
-  personal:     'bg-blue-100 text-blue-700',
+const SECTION_LABEL_BASE: React.CSSProperties = {
+  fontSize: 13,
+  letterSpacing: '0.08em',
+  textTransform: 'uppercase' as const,
+  fontFamily: 'var(--font-heading)',
+  fontWeight: 400,
+  margin: 0,
 }
 
-// ── Shared components (reused in Prompts 3, 6, …) ─────────
+const ITALIC_CAPTION: React.CSSProperties = {
+  fontSize: 12,
+  fontStyle: 'italic',
+  color: 'color-mix(in srgb, var(--color-text) 55%, transparent)',
+  margin: 0,
+}
 
-export function ProgressBar({ done, total, color }: { done: number; total: number; color: string }) {
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100)
+// ── Organic primitives ──────────────────────────────────────
+
+function OrgTag({ className, children }: { className: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-        <div className={`h-full rounded-full transition-all duration-300 ${color}`} style={{ width: `${pct}%` }} />
-      </div>
-      <span className="text-xs tabular-nums text-slate-400 shrink-0">{done}/{total}</span>
-    </div>
+    <span
+      className={`inline-flex items-center text-[11px] px-2.5 py-0.5 ${className}`}
+      style={{ borderRadius: 'calc(var(--radius-md) * 0.75)', letterSpacing: '0.02em' }}
+    >
+      {children}
+    </span>
   )
 }
 
-export function TaskCard({ task, onToggle, showBucket, onRollover }: {
-  task: TaskWithClient; onToggle: () => void; showBucket?: boolean; onRollover?: () => void
-}) {
-  const done = task.status === 'done'
-  const rolledN = task.rollover_count ?? 0
-  return (
-    <label className="flex items-start gap-3 py-2.5 px-3 rounded-lg hover:bg-slate-50 cursor-pointer group">
-      <input type="checkbox" checked={done} onChange={onToggle}
-        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className={`text-sm leading-snug ${done ? 'line-through text-slate-400' : 'text-slate-800'}`}>{task.title}</p>
-        <div className="flex items-center gap-2 mt-1 flex-wrap">
-          {task.clients && <span className="text-xs text-slate-400">{task.clients.name}</span>}
-          {task.due_date && (
-            <span className={`text-xs font-medium ${isOverdue(task.due_date) ? 'text-red-500' : 'text-slate-400'}`}>
-              {isOverdue(task.due_date) ? 'Overdue · ' : ''}{task.due_date}
-            </span>
-          )}
-          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${priorityColor(task.priority)}`}>{task.priority}</span>
-          {showBucket && (
-            <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${BUCKET_PILL[task.category] ?? 'bg-slate-100 text-slate-500'}`}>
-              {task.category}
-            </span>
-          )}
-          {rolledN >= 3 && (
-            <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-amber-50 text-amber-500">
-              rolled ×{rolledN}
-            </span>
-          )}
-        </div>
-      </div>
-      {onRollover && !done && (
-        <button
-          type="button"
-          onClick={e => { e.preventDefault(); onRollover() }}
-          className="shrink-0 self-center text-xs text-slate-300 hover:text-indigo-500 px-1.5 py-0.5 rounded transition-colors md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
-          title="Roll to tomorrow"
-        >
-          →
-        </button>
-      )}
-    </label>
-  )
-}
-
-export function HabitChip({ habit, onToggle }: { habit: HabitWithStatus; onToggle: () => void }) {
-  return (
-    <button onClick={onToggle}
-      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all text-left ${
-        habit.completed
-          ? 'bg-slate-50 border-slate-200 text-slate-400 line-through'
-          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-      }`}>
-      {habit.icon && <span className="text-base leading-none shrink-0">{habit.icon}</span>}
-      <span className="flex-1 min-w-0 truncate">{habit.name}</span>
-      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: habit.color ?? '#94a3b8' }} />
-    </button>
-  )
-}
-
-// ── Layout primitives ──────────────────────────────────────
-
-function StatChip({ label, value, accent }: { label: string; value: string | number; accent: string }) {
-  return (
-    <div className={`flex-1 min-w-0 rounded-xl px-3 py-2 text-center ${accent}`}>
-      <p className="text-xl font-bold leading-none">{value}</p>
-      <p className="text-[11px] mt-1 opacity-60 font-medium truncate">{label}</p>
-    </div>
-  )
-}
-
-export function Panel({ title, stat, accent, className, children }: {
-  title: string; stat: string | number; accent: string; className?: string; children?: React.ReactNode
-}) {
-  return (
-    <div className={`bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden ${className ?? ''}`}>
-      <div className={`px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 ${accent}`}>
-        <h2 className="font-semibold text-sm">{title}</h2>
-        <span className="text-lg font-bold leading-none">{stat}</span>
-      </div>
-      <div className="flex-1 overflow-y-auto">
-        {children ?? (
-          <div className="h-full flex items-center justify-center p-8">
-            <p className="text-sm text-slate-300">—</p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function ViewToggle({ view, onChange }: {
+function OrgViewToggle({ view, onChange }: {
   view: 'work' | 'personal'; onChange: (v: 'work' | 'personal') => void
 }) {
+  const activeCls = 'bg-organic-accent text-organic-bg'
+  const idleCls   = 'text-organic-text hover:bg-organic-neutral-200'
   return (
-    <div className="flex items-center bg-slate-200 p-1 rounded-xl gap-1 shrink-0">
-      <button onClick={() => onChange('work')}
-        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-          view === 'work' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'
-        }`}>Work</button>
-      <button onClick={() => onChange('personal')}
-        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-          view === 'personal' ? 'bg-white shadow-sm text-violet-700' : 'text-slate-500 hover:text-slate-700'
-        }`}>Personal</button>
+    <div
+      className="inline-flex overflow-hidden shrink-0"
+      style={{ border: '1px solid var(--color-divider)', borderRadius: 999 }}
+    >
+      <button
+        type="button"
+        onClick={() => onChange('work')}
+        className={`px-3 py-[7px] text-[13px] transition-colors ${view === 'work' ? activeCls : idleCls}`}
+        style={{ borderRight: '1px solid var(--color-divider)' }}
+      >Work</button>
+      <button
+        type="button"
+        onClick={() => onChange('personal')}
+        className={`px-3 py-[7px] text-[13px] transition-colors ${view === 'personal' ? activeCls : idleCls}`}
+      >Personal</button>
     </div>
   )
 }
 
-// ── Tomorrow preview (read-only, collapsed by default) ─────
-
-function TomorrowSection({ tasks }: { tasks: TaskWithClient[] }) {
+function OrgTomorrowSection({ tasks }: { tasks: TaskWithClient[] }) {
   const [open, setOpen] = useState(false)
   if (tasks.length === 0) return null
   return (
-    <div className="pt-1 border-t border-slate-100 mt-2">
+    <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--color-divider)' }}>
       <button
+        type="button"
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 w-full px-2 py-2 text-left hover:bg-slate-50 rounded-lg transition-colors group"
+        className="flex items-center gap-1 w-full text-left text-organic-neutral-500 hover:text-organic-accent transition-colors"
+        style={{ padding: '4px 0', fontSize: 12, fontFamily: 'var(--font-heading)', fontWeight: 400 }}
       >
-        <span className="text-xs font-medium text-slate-400 group-hover:text-slate-500">
-          Tomorrow ({tasks.length})
-        </span>
-        <span className="text-[10px] text-slate-300 group-hover:text-slate-400 ml-auto">
-          {open ? '▲' : '▼'}
-        </span>
+        <span>Tomorrow ({tasks.length})</span>
+        <span className="ml-auto">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div className="opacity-60 pb-1">
+        <div style={{ opacity: 0.6, marginTop: 4 }}>
           {tasks.map(t => (
-            <div key={t.id} className="flex items-start gap-3 py-2 px-3">
-              <span className="mt-1 w-3 h-3 rounded-full border border-slate-300 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-slate-500 leading-snug truncate">{t.title}</p>
-                {t.clients && (
-                  <p className="text-xs text-slate-400 mt-0.5">{t.clients.name}</p>
-                )}
-              </div>
-              {t.priority === 'high' && (
-                <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-red-50 text-red-400 shrink-0">high</span>
-              )}
+            <div key={t.id} className="flex items-center gap-2 py-1.5" style={{ fontSize: 13 }}>
+              <span style={{ width: 10, height: 10, borderRadius: '50%', border: '1px solid var(--color-neutral-400)', flexShrink: 0 }} />
+              <span className="flex-1 min-w-0 truncate">{t.title}</span>
             </div>
           ))}
         </div>
@@ -207,186 +132,341 @@ function TomorrowSection({ tasks }: { tasks: TaskWithClient[] }) {
   )
 }
 
-// ── Work panel content components ──────────────────────────
-
-function TasksDueContent({ tasks, tomorrow, onToggle, onRollover }: {
-  tasks: TaskWithClient[]
-  tomorrow: TaskWithClient[]
-  onToggle: (id: string, status: Task['status']) => void
-  onRollover: (id: string) => void
+function OrgTaskCard({ task, onToggle, onRollover }: {
+  task: TaskWithClient; onToggle: () => void; onRollover?: () => void
 }) {
-  const pending = tasks.filter(t => t.status !== 'done')
-  const done    = tasks.filter(t => t.status === 'done')
+  const done = task.status === 'done'
 
-  // Group pending tasks by client
-  const groupMap = new Map<string, { name: string; pending: TaskWithClient[]; done: TaskWithClient[] }>()
-  tasks.forEach(t => {
-    const key  = t.client_id ?? '__none__'
-    const name = t.clients?.name ?? 'General'
-    if (!groupMap.has(key)) groupMap.set(key, { name, pending: [], done: [] })
-    const g = groupMap.get(key)!
-    if (t.status === 'done') g.done.push(t)
-    else g.pending.push(t)
-  })
-  const groups = [...groupMap.values()].filter(g => g.pending.length > 0)
-
-  if (pending.length === 0 && done.length === 0) {
+  if (done) {
     return (
-      <div className="p-3">
-        <div className="flex items-center justify-center py-8">
-          <p className="text-sm text-slate-400 italic text-center">No work tasks due today</p>
-        </div>
-        <TomorrowSection tasks={tomorrow} />
-      </div>
+      <label
+        className="flex items-center gap-2 cursor-pointer"
+        style={{ opacity: 0.55, padding: '4px var(--space-2)', fontSize: 13, textDecoration: 'line-through' }}
+      >
+        <input type="checkbox" checked onChange={onToggle} style={{ accentColor: 'var(--color-accent)', flexShrink: 0 }} />
+        <span className="truncate">{task.title}</span>
+      </label>
     )
   }
 
   return (
-    <div className="p-3 space-y-2">
-      {groups.map(({ name, pending: gp, done: gd }) => (
-        <div key={name} className="border border-slate-100 rounded-xl overflow-hidden">
-          <div className="px-3 py-2 bg-slate-50 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 truncate">{name}</span>
-            <span className="text-xs text-slate-400 shrink-0 ml-2">{gp.length} left</span>
-          </div>
-          <div className="px-3 pt-2 pb-1">
-            <ProgressBar done={gd.length} total={gp.length + gd.length} color="bg-indigo-500" />
-          </div>
-          <div className="px-1 pb-1">
-            {gp.map(t => <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />)}
-          </div>
-        </div>
-      ))}
-
-      {done.length > 0 && (
-        <div className="pt-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-2 pb-1">Completed today</p>
-          {done.map(t => <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />)}
-        </div>
-      )}
-
-      <TomorrowSection tasks={tomorrow} />
-    </div>
-  )
-}
-
-function HabitsContent({ habits, onToggle }: {
-  habits: HabitWithStatus[]
-  onToggle: (h: HabitWithStatus) => void
-}) {
-  if (habits.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full p-8">
-        <p className="text-sm text-slate-400 italic text-center">No habits scheduled today</p>
-      </div>
-    )
-  }
-  return (
-    <div className="p-3 flex flex-col gap-2">
-      {habits.map(h => <HabitChip key={h.id} habit={h} onToggle={() => onToggle(h)} />)}
-    </div>
-  )
-}
-
-function ClientsContent({ clients }: { clients: ClientSummary[] }) {
-  if (clients.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full p-8">
-        <p className="text-sm text-slate-400 italic text-center">No clients yet</p>
-      </div>
-    )
-  }
-  return (
-    <div className="divide-y divide-slate-50">
-      {clients.map(c => (
-        <div key={c.id} className="flex items-center gap-3 px-4 py-2.5">
-          <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-            <span className="text-xs font-bold text-indigo-700">{c.name[0].toUpperCase()}</span>
-          </div>
-          <span className="flex-1 text-sm text-slate-800 truncate">{c.name}</span>
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${POC_COLORS[c.poc_status] ?? 'bg-slate-100 text-slate-600'}`}>
-            {c.poc_status}
+    <div
+      style={{
+        background: 'var(--color-bg)',
+        borderRadius: 'calc(var(--radius-lg) * 1.15)',
+        boxShadow: 'var(--shadow-sm)',
+        padding: 'var(--space-3)',
+        marginBottom: 'var(--space-2)',
+        gap: 'var(--space-1)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--space-3)' }}>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer', flex: 1, minWidth: 0 }}>
+          <input
+            type="checkbox"
+            checked={false}
+            onChange={onToggle}
+            style={{ marginTop: 3, accentColor: 'var(--color-accent)', flexShrink: 0 }}
+          />
+          <span>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35 }}>{task.title}</p>
+            {task.clients && (
+              <p style={{ margin: '3px 0 0', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 50%, transparent)' }}>
+                {task.clients.name}
+              </p>
+            )}
           </span>
+        </label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <OrgTag className={orgPriorityTag(task.priority)}>{task.priority}</OrgTag>
+          {onRollover && (
+            <button
+              type="button"
+              onClick={e => { e.preventDefault(); e.stopPropagation(); onRollover() }}
+              className="text-organic-accent hover:bg-organic-accent-100 transition-colors"
+              style={{ fontSize: 12, paddingInline: 'var(--space-1)', borderRadius: 999, fontFamily: 'var(--font-heading)', fontWeight: 400 }}
+            >
+              → Tomorrow
+            </button>
+          )}
         </div>
-      ))}
+      </div>
     </div>
   )
 }
 
-// ── Personal panel content components ─────────────────────
+function OrgHabitChip({ habit, view, onToggle }: {
+  habit: HabitWithStatus; view: 'work' | 'personal'; onToggle: () => void
+}) {
+  const doneCls = view === 'work'
+    ? 'bg-organic-accent-100 text-organic-accent-800'
+    : 'bg-organic-accent-2-100 text-organic-accent-2-800'
+  const idleCls = 'border border-organic-accent text-organic-accent hover:bg-organic-accent-100'
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={`flex items-center gap-1.5 text-left w-full transition-colors ${habit.completed ? doneCls : idleCls}`}
+      style={{ borderRadius: 999, padding: '5px 10px', fontSize: 11, letterSpacing: '0.02em' }}
+    >
+      {habit.icon && <span style={{ fontSize: 12, lineHeight: 1, flexShrink: 0 }}>{habit.icon}</span>}
+      <span className="flex-1 min-w-0 truncate">{habit.name}</span>
+      {habit.completed && <span style={{ flexShrink: 0, fontSize: 10 }}>✓</span>}
+    </button>
+  )
+}
 
-function PersonalTasksDueContent({ tasks, tomorrow, onToggle, onRollover }: {
+function OrgClientRow({ client, idx }: { client: ClientSummary; idx: number }) {
+  const pal = AVATAR_PALETTES[idx % AVATAR_PALETTES.length]
+  const statusCls = ORG_POC[client.poc_status] ?? 'bg-organic-neutral-100 text-organic-neutral-800'
+  return (
+    <div className="flex items-center gap-3 py-2">
+      <div
+        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-semibold ${pal.bg} ${pal.text}`}
+        style={{ fontSize: 11 }}
+      >
+        {client.name[0].toUpperCase()}
+      </div>
+      <span className="flex-1 min-w-0 text-sm truncate">{client.name}</span>
+      <OrgTag className={statusCls}>{client.poc_status}</OrgTag>
+    </div>
+  )
+}
+
+// ── Section panes ───────────────────────────────────────────
+
+function OrgTasksPane({ tasks, tomorrow, onToggle, onRollover, view, onAddTask, noMaxHeight }: {
   tasks: TaskWithClient[]
   tomorrow: TaskWithClient[]
   onToggle: (id: string, status: Task['status']) => void
   onRollover: (id: string) => void
+  view: 'work' | 'personal'
+  onAddTask?: () => void
+  noMaxHeight?: boolean
 }) {
   const pending = tasks.filter(t => t.status !== 'done')
   const done    = tasks.filter(t => t.status === 'done')
-
-  if (pending.length === 0 && done.length === 0) {
-    return (
-      <div className="p-3">
-        <div className="flex items-center justify-center py-8">
-          <p className="text-sm text-slate-400 italic text-center">No personal tasks due today</p>
-        </div>
-        <TomorrowSection tasks={tomorrow} />
-      </div>
-    )
-  }
-
   return (
-    <div className="p-3 space-y-1">
-      {pending.map(t => (
-        <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
-      ))}
-      {done.length > 0 && (
-        <div className="pt-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-2 pb-1">Completed today</p>
-          {done.map(t => (
-            <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />
-          ))}
-        </div>
+    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      <div className="flex items-center justify-between">
+        <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-accent-700)' }}>
+          Tasks due · {pending.length}
+        </h6>
+        {onAddTask && (
+          <button
+            type="button"
+            onClick={onAddTask}
+            className="text-xs text-organic-accent hover:bg-organic-accent-100 transition-colors"
+            style={{ borderRadius: 999, padding: '2px 8px', fontFamily: 'var(--font-heading)', fontWeight: 400 }}
+          >
+            + Add
+          </button>
+        )}
+      </div>
+
+      {view === 'personal' && (
+        <p style={ITALIC_CAPTION}>Keeping commitments to yourself.</p>
       )}
-      <TomorrowSection tasks={tomorrow} />
+
+      <div style={{ maxHeight: noMaxHeight ? undefined : 340, overflowY: noMaxHeight ? 'visible' : 'auto', paddingRight: 2 }}>
+        {pending.length === 0 && done.length === 0 ? (
+          <p style={{ fontSize: 14, fontStyle: 'italic', color: 'var(--color-neutral-500)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+            Nothing due today
+          </p>
+        ) : (
+          <>
+            {pending.map(t => (
+              <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
+            ))}
+            {done.length > 0 && (
+              <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--color-divider)' }}>
+                {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />)}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <OrgTomorrowSection tasks={tomorrow} />
     </div>
   )
 }
 
-function RelationshipsContent({ tasks, onToggle, onRollover }: {
+function OrgHabitsPane({ habits, view, onToggle, noMaxHeight }: {
+  habits: HabitWithStatus[]
+  view: 'work' | 'personal'
+  onToggle: (h: HabitWithStatus) => void
+  noMaxHeight?: boolean
+}) {
+  const doneCount = habits.filter(h => h.completed).length
+  return (
+    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-accent-2-700)' }}>
+        Habits · {doneCount}/{habits.length}
+      </h6>
+
+      {view === 'personal' && (
+        <p style={ITALIC_CAPTION}>Small choices, compounding.</p>
+      )}
+
+      {habits.length === 0 ? (
+        <p style={{ fontSize: 14, fontStyle: 'italic', color: 'var(--color-neutral-500)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+          No habits today
+        </p>
+      ) : (
+        <div
+          className="grid grid-cols-2 gap-1.5"
+          style={{ maxHeight: noMaxHeight ? undefined : 210, overflowY: noMaxHeight ? 'visible' : 'auto' }}
+        >
+          {habits.map(h => (
+            <OrgHabitChip key={h.id} habit={h} view={view} onToggle={() => onToggle(h)} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OrgClientsPane({ clients }: { clients: ClientSummary[] }) {
+  return (
+    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-neutral-700)' }}>
+        Clients · {clients.length}
+      </h6>
+      {clients.length === 0 ? (
+        <p style={{ fontSize: 14, fontStyle: 'italic', color: 'var(--color-neutral-500)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+          No clients yet
+        </p>
+      ) : (
+        <div>
+          {clients.map((c, i) => <OrgClientRow key={c.id} client={c} idx={i} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OrgRelPane({ tasks, onToggle, onRollover }: {
   tasks: TaskWithClient[]
   onToggle: (id: string, status: Task['status']) => void
   onRollover: (id: string) => void
 }) {
   const pending = tasks.filter(t => t.status !== 'done')
   const done    = tasks.filter(t => t.status === 'done')
-
-  if (pending.length === 0 && done.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full p-8">
-        <p className="text-sm text-slate-400 italic text-center">No relationship tasks due today</p>
-      </div>
-    )
-  }
-
   return (
-    <div className="p-3 space-y-1">
-      {pending.map(t => (
-        <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
-      ))}
-      {done.length > 0 && (
-        <div className="pt-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-2 pb-1">Completed today</p>
-          {done.map(t => (
-            <TaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />
+    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-neutral-700)' }}>
+        Relationships · {pending.length}
+      </h6>
+      <p style={ITALIC_CAPTION}>People matter more than tasks.</p>
+      {pending.length === 0 && done.length === 0 ? (
+        <p style={{ fontSize: 14, fontStyle: 'italic', color: 'var(--color-neutral-500)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+          No relationship tasks today
+        </p>
+      ) : (
+        <>
+          {pending.map(t => (
+            <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
           ))}
-        </div>
+          {done.length > 0 && (
+            <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--color-divider)' }}>
+              {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />)}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
 }
 
-// ── Mobile quick-add bottom sheet ─────────────────────────
+// ── Shared components (stable API — used by other screens) ──
+
+export function ProgressBar({ done, total, color }: { done: number; total: number; color: string }) {
+  const pct = total === 0 ? 0 : Math.round((done / total) * 100)
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-1.5 bg-organic-neutral-200 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full transition-all duration-300 ${color}`} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-xs tabular-nums text-organic-neutral-500 shrink-0">{done}/{total}</span>
+    </div>
+  )
+}
+
+export function TaskCard({ task, onToggle, showBucket, onRollover }: {
+  task: TaskWithClient; onToggle: () => void; showBucket?: boolean; onRollover?: () => void
+}) {
+  const done    = task.status === 'done'
+  const rolledN = task.rollover_count ?? 0
+  return (
+    <label className="flex items-start gap-3 py-2.5 px-3 rounded-lg hover:bg-organic-neutral-100 cursor-pointer group">
+      <input type="checkbox" checked={done} onChange={onToggle}
+        className="mt-0.5 h-4 w-4 rounded shrink-0" style={{ accentColor: 'var(--color-accent)' }} />
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm leading-snug ${done ? 'line-through text-organic-neutral-500' : ''}`}>{task.title}</p>
+        <div className="flex items-center gap-2 mt-1 flex-wrap">
+          {task.clients && <span className="text-xs text-organic-neutral-500">{task.clients.name}</span>}
+          {task.due_date && task.due_date < TODAY && (
+            <span className="text-xs font-medium text-organic-accent-700">Overdue · {task.due_date}</span>
+          )}
+          <OrgTag className={orgPriorityTag(task.priority)}>{task.priority}</OrgTag>
+          {showBucket && <OrgTag className="bg-organic-accent-2-100 text-organic-accent-2-800">{task.category}</OrgTag>}
+          {rolledN >= 3 && <OrgTag className="bg-organic-neutral-100 text-organic-neutral-600">rolled ×{rolledN}</OrgTag>}
+        </div>
+      </div>
+      {onRollover && !done && (
+        <button
+          type="button"
+          onClick={e => { e.preventDefault(); onRollover() }}
+          className="shrink-0 self-center text-xs text-organic-neutral-400 hover:text-organic-accent px-1.5 py-0.5 rounded transition-colors md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+        >→</button>
+      )}
+    </label>
+  )
+}
+
+export function HabitChip({ habit, onToggle }: { habit: HabitWithStatus; onToggle: () => void }) {
+  return (
+    <button onClick={onToggle}
+      className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-all text-left ${
+        habit.completed
+          ? 'bg-organic-accent-100 text-organic-accent-800 line-through'
+          : 'bg-organic-surface text-organic-text hover:bg-organic-neutral-200'
+      }`}
+      style={{ borderRadius: 999, border: '1px solid var(--color-divider)' }}
+    >
+      {habit.icon && <span className="text-base leading-none shrink-0">{habit.icon}</span>}
+      <span className="flex-1 min-w-0 truncate">{habit.name}</span>
+      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: habit.color ?? 'var(--color-accent)' }} />
+    </button>
+  )
+}
+
+export function Panel({ title, stat, accent, className, children }: {
+  title: string; stat: string | number; accent: string; className?: string; children?: ReactNode
+}) {
+  return (
+    <div className={`flex flex-col overflow-hidden ${className ?? ''}`}
+      style={{ background: 'var(--color-surface)', borderRadius: 'calc(var(--radius-lg) * 1.15)', boxShadow: 'var(--shadow-sm)' }}>
+      <div className={`px-4 py-3 flex items-center justify-between shrink-0 ${accent}`}
+        style={{ borderBottom: '1px solid var(--color-divider)' }}>
+        <h2 className="font-semibold text-sm" style={{ fontFamily: 'var(--font-body)' }}>{title}</h2>
+        <span className="text-lg font-bold leading-none">{stat}</span>
+      </div>
+      <div className="flex-1 overflow-y-auto">
+        {children ?? (
+          <div className="h-full flex items-center justify-center p-8">
+            <p className="text-sm text-organic-neutral-400 italic">—</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Quick-add sheet ─────────────────────────────────────────
 
 function QuickAddSheet({ defaultView, onAdd, onClose }: {
   defaultView: 'work' | 'personal'
@@ -413,54 +493,95 @@ function QuickAddSheet({ defaultView, onAdd, onClose }: {
     onClose()
   }
 
+  const inputStyle: React.CSSProperties = {
+    padding: '8px 14px', borderRadius: 999, fontSize: 14,
+    border: '1px solid var(--color-divider)', background: 'var(--color-surface)',
+    color: 'var(--color-text)', caretColor: 'var(--color-accent)', width: '100%',
+  }
+  const segActiveCls = 'bg-organic-accent text-organic-bg'
+  const segIdleCls   = 'text-organic-text hover:bg-organic-neutral-200'
+
   return (
     <>
-      <div className="fixed inset-0 bg-black/30 z-40 md:hidden" onClick={onClose} />
-      <div className="fixed bottom-0 inset-x-0 z-50 md:hidden bg-white rounded-t-2xl shadow-xl px-4 pt-4 pb-10">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-slate-900">Quick Add</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-lg leading-none">✕</button>
+      <div
+        className="fixed inset-0 z-[55]"
+        style={{ background: 'rgba(0,0,0,0.35)' }}
+        onClick={onClose}
+      />
+      <div
+        className="fixed bottom-0 inset-x-0 z-[60] flex flex-col"
+        style={{ background: 'var(--color-bg)', borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0', boxShadow: 'var(--shadow-lg)', maxHeight: '85dvh' }}
+      >
+        <div style={{ width: 40, height: 4, borderRadius: 999, background: 'var(--color-neutral-300)', margin: '12px auto 0', flexShrink: 0 }} />
+
+        <div className="flex items-center justify-between shrink-0" style={{ padding: '12px 16px 8px' }}>
+          <h3 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, margin: 0 }}>Quick Add</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center justify-center text-organic-neutral-500 hover:text-organic-text transition-colors"
+            style={{ width: 32, height: 32, borderRadius: '50%' }}
+          >✕</button>
         </div>
-        <form onSubmit={submit} className="space-y-3">
+
+        <form
+          onSubmit={submit}
+          className="flex-1 min-h-0 overflow-y-auto"
+          style={{ padding: '0 16px 32px', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}
+        >
           <input
             autoFocus
             placeholder="Task title…"
             value={title}
             onChange={e => setTitle(e.target.value)}
-            className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="focus:outline-none"
+            style={{ ...inputStyle, outline: 'none' }}
           />
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+
+          <div className="flex overflow-hidden" style={{ border: '1px solid var(--color-divider)', borderRadius: 999 }}>
             <button type="button" onClick={() => switchTab('work')}
-              className={`flex-1 py-1.5 rounded-lg text-sm font-medium transition-all ${tabView === 'work' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500'}`}>
-              Work
-            </button>
+              className={`flex-1 py-[7px] text-[13px] transition-colors ${tabView === 'work' ? segActiveCls : segIdleCls}`}
+              style={{ borderRight: '1px solid var(--color-divider)' }}
+            >Work</button>
             <button type="button" onClick={() => switchTab('personal')}
-              className={`flex-1 py-1.5 rounded-lg text-sm font-medium transition-all ${tabView === 'personal' ? 'bg-white shadow-sm text-violet-700' : 'text-slate-500'}`}>
-              Personal
-            </button>
+              className={`flex-1 py-[7px] text-[13px] transition-colors ${tabView === 'personal' ? segActiveCls : segIdleCls}`}
+            >Personal</button>
           </div>
+
           {tabView === 'personal' && (
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setCategory('personal')}
-                className={`flex-1 py-1.5 rounded-lg text-sm font-medium border transition-all ${category === 'personal' ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-slate-200 text-slate-500'}`}>
-                Personal
-              </button>
-              <button type="button" onClick={() => setCategory('relationship')}
-                className={`flex-1 py-1.5 rounded-lg text-sm font-medium border transition-all ${category === 'relationship' ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-slate-200 text-slate-500'}`}>
-                Relationship
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {(['personal', 'relationship'] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`py-2 text-sm capitalize transition-colors ${
+                    category === cat ? segActiveCls : segIdleCls
+                  }`}
+                  style={{ borderRadius: 999, border: '1px solid var(--color-divider)' }}
+                >{cat}</button>
+              ))}
             </div>
           )}
+
           <input
             type="date"
             value={dueDate}
             onChange={e => setDueDate(e.target.value)}
-            className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="focus:outline-none"
+            style={inputStyle}
           />
+
           <button
             type="submit"
             disabled={!title.trim() || saving}
-            className="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-semibold text-sm disabled:opacity-50 transition-opacity"
+            className="w-full text-sm transition-colors disabled:cursor-not-allowed"
+            style={{
+              padding: 12, borderRadius: 999, marginTop: 4,
+              fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 14,
+              background: !title.trim() || saving ? 'var(--color-neutral-200)' : 'var(--color-accent)',
+              color: !title.trim() || saving ? 'var(--color-neutral-600)' : 'var(--color-bg)',
+            }}
           >
             {saving ? 'Adding…' : 'Add Task'}
           </button>
@@ -470,7 +591,8 @@ function QuickAddSheet({ defaultView, onAdd, onClose }: {
   )
 }
 
-// ── Today page ─────────────────────────────────────────────
+// ── Today page ──────────────────────────────────────────────
+
 export default function Today() {
   const { user } = useAuth()
   const [view, setView]                   = useState<'work' | 'personal'>('work')
@@ -569,14 +691,14 @@ export default function Today() {
     await supabase.from('tasks').update({ due_date: TOMORROW, rollover_count: newCount }).eq('id', id)
   }
 
-  // ── Derived stats ──────────────────────────────────────────
+  // ── Derived ────────────────────────────────────────────────
   const workTasks   = tasks.filter(t => t.category === 'work')
   const workPending = workTasks.filter(t => t.status !== 'done')
   const workHabits  = habits.filter(h => h.category === 'work')
   const workHabDone = workHabits.filter(h => h.completed)
 
-  const persTasks   = tasks.filter(t => t.category === 'personal')
-  const relTasks    = tasks.filter(t => t.category === 'relationship')
+  const persTasks  = tasks.filter(t => t.category === 'personal')
+  const relTasks   = tasks.filter(t => t.category === 'relationship')
   const persPending = persTasks.filter(t => t.status !== 'done')
   const relPending  = relTasks.filter(t => t.status !== 'done')
   const persHabits  = habits.filter(h => h.category === 'personal')
@@ -585,34 +707,13 @@ export default function Today() {
   const workTomorrow = upcomingTasks.filter(t => t.category === 'work')
   const persTomorrow = upcomingTasks.filter(t => t.category === 'personal')
 
-  const habStat = (done: number, total: number) => total === 0 ? '—' : `${done}/${total}`
+  const statLine = loading
+    ? DAY_LABEL
+    : view === 'work'
+      ? `${DAY_LABEL} · ${DAY_TYPE} · ${workPending.length} task${workPending.length !== 1 ? 's' : ''} · ${workHabDone.length}/${workHabits.length} habits`
+      : `${DAY_LABEL} · ${persPending.length} personal · ${relPending.length} relationship · ${persHabDone.length}/${persHabits.length} habits`
 
-  // ── Panel definitions ──────────────────────────────────────
-  const workPanels = [
-    { title: 'Tasks Due', stat: workPending.length,                            accent: 'bg-indigo-50 text-indigo-900' },
-    { title: 'Habits',    stat: habStat(workHabDone.length, workHabits.length), accent: 'bg-sky-50 text-sky-900'      },
-    { title: 'Clients',   stat: clients.length,                                 accent: 'bg-slate-50 text-slate-700'  },
-  ]
-  const personalPanels = [
-    { title: 'Personal',      stat: persPending.length,                             accent: 'bg-blue-50 text-blue-900'     },
-    { title: 'Habits',        stat: habStat(persHabDone.length, persHabits.length), accent: 'bg-violet-50 text-violet-900' },
-    { title: 'Relationships', stat: relPending.length,                              accent: 'bg-purple-50 text-purple-900' },
-  ]
-  const panels = view === 'work' ? workPanels : personalPanels
-
-  const workContent = [
-    <TasksDueContent        tasks={workTasks} tomorrow={workTomorrow} onToggle={toggleTask} onRollover={rolloverTask} />,
-    <HabitsContent          habits={workHabits}  onToggle={toggleHabit} />,
-    <ClientsContent         clients={clients}                           />,
-  ]
-  const personalContent = [
-    <PersonalTasksDueContent tasks={persTasks} tomorrow={persTomorrow} onToggle={toggleTask} onRollover={rolloverTask} />,
-    <HabitsContent           habits={persHabits} onToggle={toggleHabit} />,
-    <RelationshipsContent    tasks={relTasks}    onToggle={toggleTask}   onRollover={rolloverTask} />,
-  ]
-  const panelContent = view === 'work' ? workContent : personalContent
-
-  // ── Pane scroll tracking ───────────────────────────────────
+  // ── Scroll tracking ────────────────────────────────────────
   function onPaneScroll() {
     const el = scrollRef.current
     if (!el || !el.clientWidth) return
@@ -631,77 +732,141 @@ export default function Today() {
     scrollRef.current?.scrollTo({ left: 0 })
   }
 
+  // ── Render ─────────────────────────────────────────────────
   return (
     <div className="flex flex-col min-h-full">
 
-      {/* ── Sticky header ── */}
-      <div className="sticky top-0 z-10 bg-slate-50 border-b border-slate-100 px-4 md:px-8 pt-4 pb-3 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900 leading-tight">Today</h1>
-            <p className="text-xs text-slate-500 mt-0.5">{DAY_LABEL}</p>
+      {/* ══ DESKTOP ══════════════════════════════════════════ */}
+      <div className="hidden md:block">
+
+        {/* Header band */}
+        <div style={{ position: 'relative', padding: 'var(--space-8) var(--space-6) var(--space-4)', overflow: 'hidden' }}>
+          {/* Decorative circle */}
+          <div style={{ position: 'absolute', right: -40, top: -60, width: 200, height: 200, borderRadius: '50%', background: 'var(--color-accent-2-100)', opacity: 0.7, pointerEvents: 'none' }} />
+          <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+            <div>
+              <h1 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 38, lineHeight: 1.1, letterSpacing: '-0.015em', margin: '0 0 var(--space-1)' }}>
+                Nothing to hold in your head today
+              </h1>
+              <p style={{ fontSize: 13, margin: 0, color: 'color-mix(in srgb, var(--color-text) 55%, transparent)' }}>
+                {statLine}
+              </p>
+            </div>
+            <OrgViewToggle view={view} onChange={handleViewChange} />
           </div>
-          <ViewToggle view={view} onChange={handleViewChange} />
         </div>
-        <div className="flex gap-2">
-          {panels.map(p => (
-            <StatChip key={p.title} label={p.title} value={p.stat} accent={p.accent} />
-          ))}
-        </div>
+
+        {/* Content grid */}
+        {loading ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-8)' }}>
+            <p style={{ fontSize: 14, color: 'var(--color-neutral-500)', fontStyle: 'italic' }}>Loading…</p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 'var(--space-6)', padding: '0 var(--space-6) var(--space-8)' }}>
+            {/* Left — Tasks */}
+            <div style={CARD_STYLE}>
+              <OrgTasksPane
+                tasks={view === 'work' ? workTasks : persTasks}
+                tomorrow={view === 'work' ? workTomorrow : persTomorrow}
+                onToggle={toggleTask} onRollover={rolloverTask}
+                view={view} onAddTask={() => setShowQuickAdd(true)}
+              />
+            </div>
+
+            {/* Right — Habits + Clients/Relationships */}
+            <div className="flex flex-col" style={{ gap: 'var(--space-4)' }}>
+              <div style={CARD_STYLE}>
+                <OrgHabitsPane
+                  habits={view === 'work' ? workHabits : persHabits}
+                  view={view} onToggle={toggleHabit}
+                />
+              </div>
+              <div style={CARD_STYLE}>
+                {view === 'work'
+                  ? <OrgClientsPane clients={clients} />
+                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} />
+                }
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* ── Panel area ── */}
-      {loading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-sm text-slate-400">Loading…</p>
-        </div>
-      ) : (
-        <>
-          {/* Desktop: 3-column grid */}
-          <div className="hidden md:grid md:grid-cols-3 md:gap-5 p-8 flex-1">
-            {panels.map((p, i) => (
-              <Panel key={p.title} title={p.title} stat={p.stat} accent={p.accent} className="min-h-[60vh]">
-                {panelContent[i]}
-              </Panel>
-            ))}
-          </div>
+      {/* ══ MOBILE ═══════════════════════════════════════════ */}
+      <div className="md:hidden flex flex-col flex-1">
 
-          {/* Mobile: swipeable panes */}
-          <div className="md:hidden flex flex-col flex-1">
+        {/* Header */}
+        <div style={{ position: 'relative', padding: '20px 20px 12px', overflow: 'hidden', flexShrink: 0 }}>
+          <div style={{ position: 'absolute', right: -30, top: -40, width: 120, height: 120, borderRadius: '50%', background: 'var(--color-accent-2-100)', opacity: 0.8, pointerEvents: 'none' }} />
+          <div style={{ position: 'relative' }}>
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 24, lineHeight: 1.15, letterSpacing: '-0.01em', margin: '0 0 4px' }}>
+              Nothing to hold in your head today
+            </h1>
+            <p style={{ fontSize: 11, margin: '0 0 12px', color: 'color-mix(in srgb, var(--color-text) 55%, transparent)' }}>
+              {statLine}
+            </p>
+            <OrgViewToggle view={view} onChange={handleViewChange} />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex-1 flex items-center justify-center">
+            <p style={{ fontSize: 14, color: 'var(--color-neutral-500)', fontStyle: 'italic' }}>Loading…</p>
+          </div>
+        ) : (
+          <>
+            {/* 3-pane carousel */}
             <div
               ref={scrollRef}
               onScroll={onPaneScroll}
-              className="flex overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+              className="flex overflow-x-auto snap-x snap-mandatory flex-1"
               style={{ scrollbarWidth: 'none' }}
             >
-              {panels.map((p, i) => (
-                <div key={p.title} className="min-w-full snap-start px-4 pt-4">
-                  <Panel title={p.title} stat={p.stat} accent={p.accent} className="min-h-[calc(100svh-15rem)]">
-                    {panelContent[i]}
-                  </Panel>
+              {([
+                <OrgTasksPane
+                  tasks={view === 'work' ? workTasks : persTasks}
+                  tomorrow={view === 'work' ? workTomorrow : persTomorrow}
+                  onToggle={toggleTask} onRollover={rolloverTask}
+                  view={view} onAddTask={() => setShowQuickAdd(true)} noMaxHeight
+                />,
+                <OrgHabitsPane
+                  habits={view === 'work' ? workHabits : persHabits}
+                  view={view} onToggle={toggleHabit} noMaxHeight
+                />,
+                view === 'work'
+                  ? <OrgClientsPane clients={clients} />
+                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} />,
+              ] as ReactNode[]).map((pane, i) => (
+                <div key={i} className="min-w-full snap-start" style={{ padding: '12px 16px 16px', flexShrink: 0 }}>
+                  <div style={{ ...CARD_STYLE, minHeight: 'calc(100dvh - 260px)' }}>
+                    {pane}
+                  </div>
                 </div>
               ))}
             </div>
+
+            {/* Dot indicators */}
             <div className="flex justify-center items-center gap-1.5 py-3 shrink-0">
-              {panels.map((p, i) => (
-                <button key={p.title} onClick={() => goToPane(i)} aria-label={`Go to ${p.title}`}
-                  className={`h-2 rounded-full transition-all duration-200 ${i === activePane ? 'w-5 bg-indigo-600' : 'w-2 bg-slate-300'}`}
+              {[0, 1, 2].map(i => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => goToPane(i)}
+                  aria-label={`Go to pane ${i + 1}`}
+                  style={{
+                    height: 8, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer',
+                    width: i === activePane ? 20 : 8,
+                    background: i === activePane ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+                    transition: 'all 0.2s',
+                  }}
                 />
               ))}
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
 
-      {/* Mobile FAB — mobile only, above bottom nav */}
-      <button
-        onClick={() => setShowQuickAdd(true)}
-        className="fixed bottom-20 right-4 md:hidden z-40 w-14 h-14 rounded-full bg-indigo-600 text-white text-2xl shadow-lg flex items-center justify-center active:scale-95 transition-transform"
-        aria-label="Add task"
-      >
-        +
-      </button>
-
+      {/* Quick-add sheet */}
       {showQuickAdd && (
         <QuickAddSheet
           defaultView={view}

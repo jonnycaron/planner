@@ -1,1 +1,159 @@
 @import "tailwindcss";
+
+/* ─── Organic design-system tokens ──────────────────────────────────────────
+   Source of truth: design-handoff/design_handoff_planner/organic-styles.css
+
+   Two layers here:
+   1. :root — verbatim Organic custom property names (--color-bg, --color-accent…)
+      for use in any custom CSS that references the spec directly.
+   2. @theme — organic-* prefixed equivalents that generate Tailwind v4 utility
+      classes (bg-organic-accent, font-caprasimo, shadow-organic-sm…) without
+      touching or removing any existing Tailwind utilities.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Core roles */
+  --color-bg:        #f5ead8;
+  --color-surface:   #ebddc5;
+  --color-text:      #201e1d;
+  --color-accent:    #c67139;
+  --color-accent-2:  #7a8a5e;
+  --color-divider:   color-mix(in srgb, #201e1d 16%, transparent);
+
+  /* Neutral ramp */
+  --color-neutral-100: #f9f4ed;
+  --color-neutral-200: #eee7db;
+  --color-neutral-300: #dcd3c4;
+  --color-neutral-400: #c0b6a5;
+  --color-neutral-500: #a19786;
+  --color-neutral-600: #82796a;
+  --color-neutral-700: #645c50;
+  --color-neutral-800: #474238;
+  --color-neutral-900: #2e2b25;
+
+  /* Accent (terracotta) ramp */
+  --color-accent-100: #fff2eb;
+  --color-accent-200: #ffe1d0;
+  --color-accent-300: #ffc6a5;
+  --color-accent-400: #f6a06b;
+  --color-accent-500: #d67f48;
+  --color-accent-600: #b2622d;
+  --color-accent-700: #8c491a;
+  --color-accent-800: #643312;
+  --color-accent-900: #402310;
+
+  /* Accent-2 (sage) ramp */
+  --color-accent-2-100: #f0fae1;
+  --color-accent-2-200: #e1eecc;
+  --color-accent-2-300: #ccdbb2;
+  --color-accent-2-400: #aebf92;
+  --color-accent-2-500: #8fa073;
+  --color-accent-2-600: #728157;
+  --color-accent-2-700: #56633f;
+  --color-accent-2-800: #3d472b;
+  --color-accent-2-900: #272e1b;
+
+  /* Typography */
+  --font-heading:        "Caprasimo", system-ui, sans-serif;
+  --font-heading-weight: 400;
+  --font-body:           "Figtree", system-ui, sans-serif;
+
+  /* Spacing — 1.10× density multiplier baked in; treat as fixed scale */
+  --space-1: 4.4px;
+  --space-2: 8.8px;
+  --space-3: 13.2px;
+  --space-4: 17.6px;
+  --space-6: 26.4px;
+  --space-8: 35.2px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 28px;
+
+  /* Shadows — warm-tinted (ink, not neutral grey) */
+  --shadow-sm: 0 1px 2px  color-mix(in srgb, #2e2b25 14%, transparent);
+  --shadow-md: 0 3px 10px color-mix(in srgb, #2e2b25 16%, transparent);
+  --shadow-lg: 0 12px 32px color-mix(in srgb, #2e2b25 22%, transparent);
+}
+
+/* ── Tailwind v4 theme extensions ────────────────────────────────────────────
+   Declares organic-* theme variables that generate utility classes.
+   bg-organic-accent, text-organic-bg, font-caprasimo, shadow-organic-sm, etc.
+   Nothing in this block alters existing Tailwind utilities.
+   ─────────────────────────────────────────────────────────────────────────── */
+@theme {
+  /* Core role colors */
+  --color-organic-bg:      #f5ead8;
+  --color-organic-surface: #ebddc5;
+  --color-organic-text:    #201e1d;
+  --color-organic-accent:  #c67139;
+  --color-organic-accent-2: #7a8a5e;
+
+  /* Neutral ramp → bg-organic-neutral-{100-900}, text-organic-neutral-{100-900} */
+  --color-organic-neutral-100: #f9f4ed;
+  --color-organic-neutral-200: #eee7db;
+  --color-organic-neutral-300: #dcd3c4;
+  --color-organic-neutral-400: #c0b6a5;
+  --color-organic-neutral-500: #a19786;
+  --color-organic-neutral-600: #82796a;
+  --color-organic-neutral-700: #645c50;
+  --color-organic-neutral-800: #474238;
+  --color-organic-neutral-900: #2e2b25;
+
+  /* Accent (terracotta) ramp → bg-organic-accent-{100-900} */
+  --color-organic-accent-100: #fff2eb;
+  --color-organic-accent-200: #ffe1d0;
+  --color-organic-accent-300: #ffc6a5;
+  --color-organic-accent-400: #f6a06b;
+  --color-organic-accent-500: #d67f48;
+  --color-organic-accent-600: #b2622d;
+  --color-organic-accent-700: #8c491a;
+  --color-organic-accent-800: #643312;
+  --color-organic-accent-900: #402310;
+
+  /* Accent-2 (sage) ramp → bg-organic-accent-2-{100-900} */
+  --color-organic-accent-2-100: #f0fae1;
+  --color-organic-accent-2-200: #e1eecc;
+  --color-organic-accent-2-300: #ccdbb2;
+  --color-organic-accent-2-400: #aebf92;
+  --color-organic-accent-2-500: #8fa073;
+  --color-organic-accent-2-600: #728157;
+  --color-organic-accent-2-700: #56633f;
+  --color-organic-accent-2-800: #3d472b;
+  --color-organic-accent-2-900: #272e1b;
+
+  /* Typography → font-caprasimo, font-figtree */
+  --font-caprasimo: "Caprasimo", system-ui, sans-serif;
+  --font-figtree:   "Figtree",   system-ui, sans-serif;
+
+  /* Spacing → p-org-1, m-org-2, gap-org-4, etc. */
+  --spacing-org-1: 4.4px;
+  --spacing-org-2: 8.8px;
+  --spacing-org-3: 13.2px;
+  --spacing-org-4: 17.6px;
+  --spacing-org-6: 26.4px;
+  --spacing-org-8: 35.2px;
+
+  /* Radius → rounded-organic-sm / md / lg */
+  --radius-organic-sm: 8px;
+  --radius-organic-md: 16px;
+  --radius-organic-lg: 28px;
+
+  /* Shadows → shadow-organic-sm / md / lg
+     Using rgba() here — color-mix() is a runtime function that may not resolve
+     correctly inside @theme at build time. Values are equivalent to the :root ones. */
+  --shadow-organic-sm: 0 1px 2px  rgba(46, 43, 37, 0.14);
+  --shadow-organic-md: 0 3px 10px rgba(46, 43, 37, 0.16);
+  --shadow-organic-lg: 0 12px 32px rgba(46, 43, 37, 0.22);
+}
+
+/* Global type baseline — applies to all screens */
+body { font-family: var(--font-body); color: var(--color-text); }
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+h6 { letter-spacing: 0.08em; text-transform: uppercase; }
