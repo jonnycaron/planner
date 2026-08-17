@@ -5,6 +5,18 @@ import type { Reminder, Task } from '../../types/database'
 
 type ReminderWithTask = Reminder & { tasks: Pick<Task, 'title'> | null }
 
+const INPUT_STYLE: React.CSSProperties = {
+  fontSize: 13,
+  padding: '7px 12px',
+  borderRadius: 999,
+  border: '1px solid var(--color-divider)',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+  outline: 'none',
+  width: '100%',
+  boxSizing: 'border-box',
+}
+
 function formatDT(dt: string) {
   return new Date(dt).toLocaleString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
@@ -62,41 +74,68 @@ export default function RemindersTab() {
     setShowForm(false)
   }
 
-  if (loading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (loading) return (
+    <p style={{ padding: 'var(--space-8)', fontSize: 13, color: 'var(--color-neutral-500)' }}>Loading…</p>
+  )
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-base font-semibold text-slate-800">Upcoming reminders</h2>
+    <div style={{ maxWidth: 640 }}>
+      {/* Section header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontFamily: 'var(--font-heading)', color: 'var(--color-text)', letterSpacing: '-0.01em' }}>
+          Upcoming reminders
+        </h2>
         <button
           onClick={() => setShowForm(s => !s)}
-          className="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg"
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            padding: '7px 16px',
+            borderRadius: 999,
+            background: 'var(--color-accent)',
+            color: 'var(--color-bg)',
+            border: 'none',
+            cursor: 'pointer',
+          }}
         >
           + Add reminder
         </button>
       </div>
 
+      {/* Add form */}
       {showForm && (
-        <form onSubmit={addReminder} className="bg-white border border-slate-200 rounded-xl p-4 mb-4 space-y-3">
+        <form
+          onSubmit={addReminder}
+          style={{
+            background: 'var(--color-surface)',
+            borderRadius: 'calc(var(--radius-lg) * 1.15)',
+            boxShadow: 'var(--shadow-sm)',
+            padding: 'var(--space-4)',
+            marginBottom: 'var(--space-4)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--space-3)',
+          }}
+        >
           <input
             autoFocus
             placeholder="Reminder title"
             value={form.title}
             onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-            className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            style={INPUT_STYLE}
           />
-          <div className="flex gap-3">
+          <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
             <input
               type="datetime-local"
               required
               value={form.remind_at}
               onChange={e => setForm(f => ({ ...f, remind_at: e.target.value }))}
-              className="flex-1 text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              style={{ ...INPUT_STYLE, flex: 1, minWidth: 160 }}
             />
             <select
               value={form.task_id}
               onChange={e => setForm(f => ({ ...f, task_id: e.target.value }))}
-              className="flex-1 text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              style={{ ...INPUT_STYLE, flex: 1, minWidth: 140 }}
             >
               <option value="">Link to task (optional)</option>
               {tasks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -107,35 +146,93 @@ export default function RemindersTab() {
             value={form.description}
             onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
             rows={2}
-            className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+            style={{
+              fontSize: 13,
+              padding: '7px 12px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--color-divider)',
+              background: 'var(--color-bg)',
+              color: 'var(--color-text)',
+              outline: 'none',
+              resize: 'none',
+              width: '100%',
+              boxSizing: 'border-box',
+            }}
           />
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowForm(false)} className="text-sm text-slate-500 px-3 py-1.5">Cancel</button>
-            <button type="submit" className="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg">Save</button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              style={{ fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999, background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer' }}
+            >
+              Save
+            </button>
           </div>
         </form>
       )}
 
       {reminders.length === 0 && (
-        <p className="text-sm text-slate-400 italic py-4">No upcoming reminders</p>
+        <p style={{ fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', padding: 'var(--space-4) 0' }}>
+          No upcoming reminders
+        </p>
       )}
 
-      <div className="space-y-2">
+      {/* Reminder cards */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
         {reminders.map(r => {
           const isOverdue = new Date(r.remind_at) < new Date()
           return (
-            <div key={r.id} className={`bg-white border rounded-xl px-4 py-3 flex items-start gap-3 ${isOverdue ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-800">{r.title}</p>
-                {r.description && <p className="text-xs text-slate-500 mt-0.5">{r.description}</p>}
-                {r.tasks && <p className="text-xs text-indigo-600 mt-0.5">↳ {r.tasks.title}</p>}
-                <p className={`text-xs mt-1 font-medium ${isOverdue ? 'text-amber-700' : 'text-slate-400'}`}>
+            <div
+              key={r.id}
+              style={{
+                background: isOverdue ? 'var(--color-accent-100)' : 'var(--color-surface)',
+                borderRadius: 'calc(var(--radius-lg) * 1.15)',
+                boxShadow: 'var(--shadow-sm)',
+                border: isOverdue ? '1px solid var(--color-accent-300)' : 'none',
+                padding: 'var(--space-3) var(--space-4)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 'var(--space-3)',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: 'var(--color-text)' }}>{r.title}</p>
+                {r.description && (
+                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--color-neutral-600)' }}>{r.description}</p>
+                )}
+                {r.tasks && (
+                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--color-accent)' }}>↳ {r.tasks.title}</p>
+                )}
+                <p style={{
+                  margin: '4px 0 0',
+                  fontSize: 11,
+                  fontWeight: 500,
+                  color: isOverdue ? 'var(--color-accent-700)' : 'var(--color-neutral-500)',
+                }}>
                   {isOverdue ? '⚠ ' : ''}{formatDT(r.remind_at)}
                 </p>
               </div>
               <button
                 onClick={() => dismiss(r.id)}
-                className="text-xs text-slate-400 hover:text-slate-600 border border-slate-200 px-2 py-1 rounded-lg shrink-0 hover:bg-slate-100"
+                style={{
+                  fontSize: 12,
+                  color: 'var(--color-neutral-600)',
+                  background: 'var(--color-bg)',
+                  border: '1px solid var(--color-divider)',
+                  borderRadius: 999,
+                  padding: '4px 12px',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  transition: 'background 0.12s',
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-neutral-200)')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-bg)')}
               >
                 Dismiss
               </button>

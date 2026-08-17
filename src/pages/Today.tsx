@@ -170,8 +170,8 @@ function OrgTaskCard({ task, onToggle, onRollover }: {
             onChange={onToggle}
             style={{ marginTop: 3, accentColor: 'var(--color-accent)', flexShrink: 0 }}
           />
-          <span>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35 }}>{task.title}</p>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, wordBreak: 'break-word' }}>{task.title}</p>
             {task.clients && (
               <p style={{ margin: '3px 0 0', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 50%, transparent)' }}>
                 {task.clients.name}
@@ -837,7 +837,7 @@ export default function Today() {
                   ? <OrgClientsPane clients={clients} />
                   : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} />,
               ] as ReactNode[]).map((pane, i) => (
-                <div key={i} className="min-w-full snap-start" style={{ padding: '12px 16px 16px', flexShrink: 0 }}>
+                <div key={i} className="w-full snap-start" style={{ padding: '12px 16px 16px', flexShrink: 0, overflow: 'hidden' }}>
                   <div style={{ ...CARD_STYLE, minHeight: 'calc(100dvh - 260px)' }}>
                     {pane}
                   </div>

@@ -5,23 +5,33 @@ import type { Goal, GoalItem } from '../../types/database'
 
 type GoalWithItems = Goal & { goal_items: GoalItem[] }
 
-const STATUS_COLORS: Record<Goal['status'], string> = {
-  active: 'bg-emerald-100 text-emerald-700',
-  completed: 'bg-blue-100 text-blue-700',
-  paused: 'bg-amber-100 text-amber-700',
-  abandoned: 'bg-red-100 text-red-700',
+const STATUS_STYLE: Record<Goal['status'], { background: string; color: string }> = {
+  active:    { background: 'var(--color-accent-2-100)', color: 'var(--color-accent-2-800)' },
+  completed: { background: 'var(--color-accent-2-200)', color: 'var(--color-accent-2-700)' },
+  paused:    { background: 'var(--color-neutral-200)',  color: 'var(--color-neutral-700)'  },
+  abandoned: { background: 'var(--color-neutral-300)',  color: 'var(--color-neutral-600)'  },
+}
+
+const INPUT_STYLE: React.CSSProperties = {
+  fontSize: 13,
+  padding: '7px 12px',
+  borderRadius: 999,
+  border: '1px solid var(--color-divider)',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+  outline: 'none',
 }
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
   return (
-    <div className="mt-2">
-      <div className="flex justify-between text-xs text-slate-400 mb-1">
-        <span>{done}/{total} items</span>
+    <div style={{ marginTop: 'var(--space-2)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--color-neutral-500)', marginBottom: 4 }}>
+        <span>{done}/{total} milestones</span>
         <span>{pct}%</span>
       </div>
-      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-        <div className="h-full bg-indigo-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+      <div style={{ height: 5, background: 'var(--color-neutral-200)', borderRadius: 999, overflow: 'hidden' }}>
+        <div style={{ height: '100%', background: 'var(--color-accent-2)', borderRadius: 999, width: `${pct}%`, transition: 'width 0.3s' }} />
       </div>
     </div>
   )
@@ -37,70 +47,105 @@ function GoalCard({ goal, onToggleItem, onAddItem, onComplete, onDelete }: {
   const [expanded, setExpanded] = useState(false)
   const [newItem, setNewItem] = useState('')
   const done = goal.goal_items.filter(i => i.is_completed).length
+  const statusStyle = STATUS_STYLE[goal.status]
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden">
-      {/* Header */}
+    <div style={{
+      background: 'var(--color-bg)',
+      borderRadius: 'var(--radius-md)',
+      boxShadow: 'var(--shadow-sm)',
+      overflow: 'hidden',
+      marginBottom: 'var(--space-2)',
+    }}>
+      {/* Header row — tap to expand */}
       <button
         onClick={() => setExpanded(e => !e)}
-        className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors"
+        className="hover:bg-organic-neutral-100 transition-colors"
+        style={{ width: '100%', textAlign: 'left', padding: 'var(--space-3) var(--space-4)', background: 'none', border: 'none', cursor: 'pointer' }}
       >
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-sm font-medium text-slate-800">{goal.title}</span>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[goal.status]}`}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text)' }}>{goal.title}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <span style={{
+              fontSize: 11,
+              padding: '2px 8px',
+              borderRadius: 999,
+              fontWeight: 600,
+              letterSpacing: '0.02em',
+              ...statusStyle,
+            }}>
               {goal.status}
             </span>
-            <span className="text-slate-400 text-xs">{expanded ? '▲' : '▼'}</span>
+            <span style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{expanded ? '▲' : '▼'}</span>
           </div>
         </div>
         {goal.target_date && (
-          <p className="text-xs text-slate-400 mt-0.5">Due {goal.target_date}</p>
+          <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--color-neutral-500)' }}>Due {goal.target_date}</p>
         )}
-        {goal.goal_items.length > 0 && (
-          <ProgressBar done={done} total={goal.goal_items.length} />
-        )}
+        {goal.goal_items.length > 0 && <ProgressBar done={done} total={goal.goal_items.length} />}
       </button>
 
-      {/* Expanded items */}
+      {/* Expanded milestones */}
       {expanded && (
-        <div className="border-t border-slate-100 px-4 py-3 bg-slate-50/50 space-y-2">
+        <div style={{
+          borderTop: '1px solid var(--color-divider)',
+          padding: 'var(--space-3) var(--space-4)',
+          background: 'var(--color-surface)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--space-2)',
+        }}>
           {goal.goal_items.sort((a, b) => a.order_index - b.order_index).map(item => (
-            <label key={item.id} className="flex items-center gap-2 cursor-pointer">
+            <label key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={item.is_completed}
                 onChange={() => onToggleItem(item)}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                style={{ accentColor: 'var(--color-accent-2)', flexShrink: 0 }}
               />
-              <span className={`text-sm ${item.is_completed ? 'line-through text-slate-400' : 'text-slate-700'}`}>
+              <span style={{
+                fontSize: 13,
+                textDecoration: item.is_completed ? 'line-through' : 'none',
+                color: item.is_completed ? 'var(--color-neutral-500)' : 'var(--color-text)',
+              }}>
                 {item.title}
               </span>
             </label>
           ))}
 
-          {/* Add item */}
+          {/* Add milestone */}
           <form
             onSubmit={e => { e.preventDefault(); if (newItem.trim()) { onAddItem(goal.id, newItem.trim()); setNewItem('') } }}
-            className="flex gap-2 mt-1"
+            style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-1)' }}
           >
             <input
               value={newItem}
               onChange={e => setNewItem(e.target.value)}
               placeholder="Add milestone…"
-              className="flex-1 text-sm px-2 py-1 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              style={{ ...INPUT_STYLE, flex: 1 }}
             />
-            <button type="submit" className="text-xs bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700">Add</button>
+            <button
+              type="submit"
+              style={{ fontSize: 12, fontWeight: 600, padding: '5px 14px', borderRadius: 999, background: 'var(--color-accent-2)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              Add
+            </button>
           </form>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-1">
+          <div style={{ display: 'flex', gap: 'var(--space-3)', paddingTop: 'var(--space-1)' }}>
             {goal.status === 'active' && (
-              <button onClick={() => onComplete(goal.id)} className="text-xs text-emerald-600 hover:text-emerald-700">
+              <button
+                onClick={() => onComplete(goal.id)}
+                style={{ fontSize: 12, color: 'var(--color-accent-2-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              >
                 ✓ Mark complete
               </button>
             )}
-            <button onClick={() => onDelete(goal.id)} className="text-xs text-red-500 hover:text-red-600 ml-auto">
+            <button
+              onClick={() => onDelete(goal.id)}
+              style={{ fontSize: 12, color: 'var(--color-accent-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginLeft: 'auto' }}
+            >
               Delete
             </button>
           </div>
@@ -110,9 +155,8 @@ function GoalCard({ goal, onToggleItem, onAddItem, onComplete, onDelete }: {
   )
 }
 
-function Column({ title, accentClass, goals, onAddGoal, onToggleItem, onAddItem, onComplete, onDelete }: {
+function Column({ title, goals, onAddGoal, onToggleItem, onAddItem, onComplete, onDelete }: {
   title: string
-  accentClass: string
   goals: GoalWithItems[]
   onAddGoal: (category: string, form: { title: string; target_date: string }) => void
   onToggleItem: (item: GoalItem) => void
@@ -123,6 +167,13 @@ function Column({ title, accentClass, goals, onAddGoal, onToggleItem, onAddItem,
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({ title: '', target_date: '' })
   const category = title.toLowerCase()
+  const isWork = category === 'work'
+
+  const headerStyle: React.CSSProperties = isWork
+    ? { background: 'var(--color-accent-100)', color: 'var(--color-accent-800)' }
+    : { background: 'var(--color-accent-2-100)', color: 'var(--color-accent-2-800)' }
+
+  const addBtnColor = isWork ? 'var(--color-accent)' : 'var(--color-accent-2)'
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -133,46 +184,93 @@ function Column({ title, accentClass, goals, onAddGoal, onToggleItem, onAddItem,
   }
 
   return (
-    <div className="flex-1">
-      <div className={`px-4 py-3 rounded-t-2xl border border-b-0 border-slate-200 ${accentClass} flex items-center justify-between`}>
-        <h2 className="font-semibold text-base">{title}</h2>
-        <button onClick={() => setAdding(true)} className="text-xs font-medium opacity-70 hover:opacity-100">+ Add goal</button>
-      </div>
-      <div className="border border-t-0 border-slate-200 rounded-b-2xl p-3 space-y-2 bg-white min-h-32">
-        {adding && (
-          <form onSubmit={submit} className="p-3 bg-slate-50 rounded-lg space-y-2 mb-2">
-            <input
-              autoFocus
-              placeholder="Goal title"
-              value={form.title}
-              onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-              className="w-full text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <div className="flex gap-2 items-center">
+    <div style={{ flex: 1 }}>
+      <div style={{
+        background: 'var(--color-surface)',
+        borderRadius: 'calc(var(--radius-lg) * 1.15)',
+        boxShadow: 'var(--shadow-sm)',
+        overflow: 'hidden',
+      }}>
+        {/* Header */}
+        <div style={{
+          ...headerStyle,
+          padding: 'var(--space-3) var(--space-4)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
+          <h2 style={{ margin: 0, fontSize: 14, fontFamily: 'var(--font-heading)', letterSpacing: '-0.01em' }}>{title}</h2>
+          <button
+            onClick={() => setAdding(true)}
+            style={{ fontSize: 12, opacity: 0.8, background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontFamily: 'var(--font-body)' }}
+          >
+            + Add goal
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: 'var(--space-3)', minHeight: 80 }}>
+          {adding && (
+            <form
+              onSubmit={submit}
+              style={{
+                padding: 'var(--space-3)',
+                background: 'var(--color-bg)',
+                borderRadius: 'var(--radius-md)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 'var(--space-2)',
+                marginBottom: 'var(--space-2)',
+              }}
+            >
               <input
-                type="date"
-                value={form.target_date}
-                onChange={e => setForm(f => ({ ...f, target_date: e.target.value }))}
-                className="flex-1 text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                autoFocus
+                placeholder="Goal title"
+                value={form.title}
+                onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                style={{ ...INPUT_STYLE, width: '100%', boxSizing: 'border-box' }}
               />
-              <button type="button" onClick={() => setAdding(false)} className="text-sm text-slate-500 px-2">Cancel</button>
-              <button type="submit" className="text-sm bg-indigo-600 text-white px-3 py-1.5 rounded-lg">Add</button>
-            </div>
-          </form>
-        )}
-        {goals.length === 0 && !adding && (
-          <p className="text-sm text-slate-400 italic p-2">No {title.toLowerCase()} goals yet</p>
-        )}
-        {goals.map(g => (
-          <GoalCard
-            key={g.id}
-            goal={g}
-            onToggleItem={onToggleItem}
-            onAddItem={onAddItem}
-            onComplete={onComplete}
-            onDelete={onDelete}
-          />
-        ))}
+              <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="date"
+                  value={form.target_date}
+                  onChange={e => setForm(f => ({ ...f, target_date: e.target.value }))}
+                  style={{ ...INPUT_STYLE, flex: 1 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setAdding(false)}
+                  style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  style={{ fontSize: 13, fontWeight: 600, padding: '7px 16px', borderRadius: 999, background: addBtnColor, color: 'var(--color-bg)', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                >
+                  Add
+                </button>
+              </div>
+            </form>
+          )}
+
+          {goals.length === 0 && !adding && (
+            <p style={{ padding: 'var(--space-2)', fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', margin: 0 }}>
+              No {title.toLowerCase()} goals yet
+            </p>
+          )}
+
+          {goals.map(g => (
+            <GoalCard
+              key={g.id}
+              goal={g}
+              onToggleItem={onToggleItem}
+              onAddItem={onAddItem}
+              onComplete={onComplete}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -250,7 +348,9 @@ export default function GoalsTab() {
     await supabase.from('goals').delete().eq('id', id)
   }
 
-  if (loading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (loading) return (
+    <p style={{ padding: 'var(--space-8)', fontSize: 13, color: 'var(--color-neutral-500)' }}>Loading…</p>
+  )
 
   const workGoals = goals.filter(g => g.category === 'work')
   const personalGoals = goals.filter(g => g.category !== 'work')
@@ -259,7 +359,6 @@ export default function GoalsTab() {
     <div className="flex flex-col md:flex-row gap-4 md:gap-5">
       <Column
         title="Work"
-        accentClass="bg-indigo-50 text-indigo-900"
         goals={workGoals}
         onAddGoal={addGoal}
         onToggleItem={toggleItem}
@@ -269,7 +368,6 @@ export default function GoalsTab() {
       />
       <Column
         title="Personal"
-        accentClass="bg-violet-50 text-violet-900"
         goals={personalGoals}
         onAddGoal={addGoal}
         onToggleItem={toggleItem}

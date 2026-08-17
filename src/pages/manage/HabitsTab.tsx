@@ -12,31 +12,57 @@ const SWATCHES = ['#6366f1', '#0ea5e9', '#22c55e', '#f59e0b', '#f43f5e']
 type AddForm = { name: string; frequency: typeof FREQS[number]; color: string; icon: string }
 const emptyForm = (): AddForm => ({ name: '', frequency: 'daily', color: SWATCHES[0], icon: '' })
 
+const INPUT_STYLE: React.CSSProperties = {
+  fontSize: 13,
+  padding: '7px 12px',
+  borderRadius: 999,
+  border: '1px solid var(--color-divider)',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+  outline: 'none',
+}
+
 function HabitRow({ habit, onToggleDay, onDelete }: {
   habit: Habit
   onToggleDay: (day: number) => void
   onDelete: () => void
 }) {
   return (
-    <div className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 group">
-      <span className="text-lg w-6 text-center shrink-0">{habit.icon ?? '•'}</span>
-      <span className="flex-1 text-sm text-slate-800 truncate" title={habit.name}>{habit.name}</span>
+    <div
+      className="group hover:bg-organic-neutral-100 transition-colors"
+      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px var(--space-3)', borderRadius: 'var(--radius-sm)' }}
+    >
+      <span style={{ fontSize: 18, width: 24, textAlign: 'center', flexShrink: 0 }}>
+        {habit.icon ?? '•'}
+      </span>
+      <span
+        style={{ flex: 1, fontSize: 13, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        title={habit.name}
+      >
+        {habit.name}
+      </span>
 
-      {/* Day grid */}
-      <div className="flex gap-0.5 shrink-0">
+      {/* Day toggle grid */}
+      <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
         {DAY_ORDER.map((day, i) => {
           const active = habit.days_of_week.includes(day)
           return (
             <button
               key={day}
               onClick={() => onToggleDay(day)}
-              title={['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]}
-              className={`w-6 h-6 rounded text-xs font-medium transition-colors ${
-                active
-                  ? 'text-white'
-                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
-              }`}
-              style={active ? { backgroundColor: habit.color ?? '#6366f1' } : {}}
+              title={['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]}
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: 6,
+                fontSize: 11,
+                fontWeight: 500,
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: active ? (habit.color ?? 'var(--color-accent)') : 'var(--color-neutral-200)',
+                color: active ? '#fff' : 'var(--color-neutral-500)',
+                transition: 'all 0.12s',
+              }}
             >
               {DAY_LABELS[i]}
             </button>
@@ -44,11 +70,16 @@ function HabitRow({ habit, onToggleDay, onDelete }: {
         })}
       </div>
 
-      <span className="text-xs text-slate-400 w-14 text-right shrink-0">{habit.frequency}</span>
+      <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', width: 52, textAlign: 'right', flexShrink: 0 }}>
+        {habit.frequency}
+      </span>
 
       <button
         onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500 text-xs transition-opacity ml-1"
+        className="opacity-0 group-hover:opacity-100 transition-opacity"
+        style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', width: 20 }}
+        onMouseEnter={e => (e.currentTarget.style.color = '#ef4444')}
+        onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
       >
         ✕
       </button>
@@ -69,46 +100,78 @@ function AddHabitForm({ onAdd, onCancel }: {
   }
 
   return (
-    <form onSubmit={submit} className="mt-2 p-3 bg-slate-50 rounded-lg space-y-3">
-      <div className="flex gap-2">
+    <form
+      onSubmit={submit}
+      style={{
+        marginTop: 'var(--space-2)',
+        padding: 'var(--space-3)',
+        background: 'var(--color-bg)',
+        borderRadius: 'var(--radius-md)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 'var(--space-3)',
+      }}
+    >
+      <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <input
           placeholder="Habit name"
           value={form.name}
           onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-          className="flex-1 text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          style={{ ...INPUT_STYLE, flex: 1 }}
           autoFocus
         />
         <input
-          placeholder="Icon"
+          placeholder="🎯"
           value={form.icon}
           onChange={e => setForm(f => ({ ...f, icon: e.target.value }))}
-          className="w-14 text-sm px-2 py-1.5 rounded border border-slate-300 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          style={{ ...INPUT_STYLE, width: 52, textAlign: 'center' }}
           maxLength={2}
         />
       </div>
-      <div className="flex items-center gap-3">
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
         <select
           value={form.frequency}
           onChange={e => setForm(f => ({ ...f, frequency: e.target.value as typeof FREQS[number] }))}
-          className="text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         >
           {FREQS.map(f => <option key={f}>{f}</option>)}
         </select>
-        <div className="flex gap-1">
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {SWATCHES.map(c => (
             <button
               key={c}
               type="button"
               onClick={() => setForm(f => ({ ...f, color: c }))}
-              className={`w-5 h-5 rounded-full border-2 transition-transform ${form.color === c ? 'scale-125 border-slate-600' : 'border-transparent'}`}
-              style={{ backgroundColor: c }}
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: '50%',
+                backgroundColor: c,
+                border: form.color === c ? '2px solid var(--color-text)' : '2px solid transparent',
+                transform: form.color === c ? 'scale(1.25)' : 'scale(1)',
+                cursor: 'pointer',
+                transition: 'all 0.12s',
+              }}
             />
           ))}
         </div>
       </div>
-      <div className="flex gap-2 justify-end">
-        <button type="button" onClick={onCancel} className="text-sm text-slate-500 hover:text-slate-700 px-3 py-1.5">Cancel</button>
-        <button type="submit" className="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg">Add habit</button>
+
+      <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+        <button
+          type="button"
+          onClick={onCancel}
+          style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          style={{ fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999, background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer' }}
+        >
+          Add habit
+        </button>
       </div>
     </form>
   )
@@ -123,30 +186,56 @@ function Section({ title, habits, category, onToggleDay, onDelete, onAdd }: {
   onAdd: (category: 'work' | 'personal', form: AddForm) => void
 }) {
   const [adding, setAdding] = useState(false)
-  const accentClass = category === 'work' ? 'bg-indigo-50 text-indigo-900' : 'bg-violet-50 text-violet-900'
+  const isWork = category === 'work'
+
+  const headerStyle: React.CSSProperties = isWork
+    ? { background: 'var(--color-accent-100)', color: 'var(--color-accent-800)' }
+    : { background: 'var(--color-accent-2-100)', color: 'var(--color-accent-2-800)' }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-      <div className={`px-5 py-4 border-b border-slate-100 ${accentClass} flex items-center justify-between`}>
-        <h2 className="font-semibold text-base">{title}</h2>
-        <button onClick={() => setAdding(true)} className="text-xs font-medium opacity-70 hover:opacity-100">+ Add habit</button>
+    <div style={{
+      background: 'var(--color-surface)',
+      borderRadius: 'calc(var(--radius-lg) * 1.15)',
+      boxShadow: 'var(--shadow-sm)',
+      overflow: 'hidden',
+    }}>
+      {/* Section header */}
+      <div style={{
+        ...headerStyle,
+        padding: 'var(--space-3) var(--space-4)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <h2 style={{ margin: 0, fontSize: 14, fontFamily: 'var(--font-heading)', letterSpacing: '-0.01em' }}>{title}</h2>
+        <button
+          onClick={() => setAdding(true)}
+          style={{ fontSize: 12, opacity: 0.8, background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontFamily: 'var(--font-body)' }}
+        >
+          + Add habit
+        </button>
       </div>
-      <div className="px-2 py-2">
+
+      <div style={{ padding: 'var(--space-2)' }}>
         {/* Column headers */}
-        <div className="flex items-center gap-3 px-3 mb-1">
-          <span className="w-6" />
-          <span className="flex-1 text-xs text-slate-400">Name</span>
-          <div className="flex gap-0.5">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 var(--space-3)', marginBottom: 4 }}>
+          <span style={{ width: 24 }} />
+          <span style={{ flex: 1, fontSize: 11, color: 'var(--color-neutral-500)' }}>Name</span>
+          <div style={{ display: 'flex', gap: 2 }}>
             {DAY_LABELS.map((l, i) => (
-              <span key={i} className="w-6 text-center text-xs text-slate-400">{l}</span>
+              <span key={i} style={{ width: 24, textAlign: 'center', fontSize: 11, color: 'var(--color-neutral-500)' }}>{l}</span>
             ))}
           </div>
-          <span className="text-xs text-slate-400 w-14 text-right">Freq</span>
-          <span className="w-5" />
+          <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', width: 52, textAlign: 'right' }}>Freq</span>
+          <span style={{ width: 20 }} />
         </div>
+
         {habits.length === 0 && !adding && (
-          <p className="px-3 py-3 text-sm text-slate-400 italic">No {title.toLowerCase()} habits yet</p>
+          <p style={{ padding: 'var(--space-3)', fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', margin: 0 }}>
+            No {title.toLowerCase()} habits yet
+          </p>
         )}
+
         {habits.map(h => (
           <HabitRow
             key={h.id}
@@ -155,6 +244,7 @@ function Section({ title, habits, category, onToggleDay, onDelete, onAdd }: {
             onDelete={() => onDelete(h.id)}
           />
         ))}
+
         {adding && (
           <AddHabitForm
             onAdd={form => { onAdd(category, form); setAdding(false) }}
@@ -214,13 +304,15 @@ export default function HabitsTab() {
     if (data) setHabits(prev => [...prev, data])
   }
 
-  if (loading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (loading) return (
+    <p style={{ padding: 'var(--space-8)', fontSize: 13, color: 'var(--color-neutral-500)' }}>Loading…</p>
+  )
 
   const work = habits.filter(h => h.category === 'work')
   const personal = habits.filter(h => h.category === 'personal')
 
   return (
-    <div className="space-y-5">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <Section title="Work" habits={work} category="work" onToggleDay={toggleDay} onDelete={deleteHabit} onAdd={addHabit} />
       <Section title="Personal" habits={personal} category="personal" onToggleDay={toggleDay} onDelete={deleteHabit} onAdd={addHabit} />
     </div>

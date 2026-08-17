@@ -19,13 +19,49 @@ type TaskRow = Task & {
 
 // ── Constants ──────────────────────────────────────────────────────
 const PRIORITIES = ['low', 'medium', 'high'] as const
-const P_COLORS: Record<Task['priority'], string> = {
-  high:   'bg-red-100 text-red-700',
-  medium: 'bg-amber-100 text-amber-700',
-  low:    'bg-slate-100 text-slate-500',
+
+const P_STYLE: Record<Task['priority'], { background: string; color: string; border?: string }> = {
+  high:   { background: 'var(--color-accent-100)',  color: 'var(--color-accent-800)'  },
+  medium: { background: 'var(--color-neutral-100)', color: 'var(--color-neutral-700)' },
+  low:    { background: 'transparent',              color: 'var(--color-neutral-500)', border: '1px solid var(--color-divider)' },
 }
 
-// ── Work / Relationship task row (unchanged) ───────────────────────
+const INPUT_STYLE: React.CSSProperties = {
+  fontSize: 13,
+  padding: '7px 12px',
+  borderRadius: 999,
+  border: '1px solid var(--color-divider)',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+  outline: 'none',
+}
+
+const CARD_OUTER: React.CSSProperties = {
+  background: 'var(--color-surface)',
+  borderRadius: 'calc(var(--radius-lg) * 1.15)',
+  boxShadow: 'var(--shadow-sm)',
+  overflow: 'hidden',
+}
+
+// ── Priority badge ─────────────────────────────────────────────────
+function PriBadge({ p }: { p: Task['priority'] }) {
+  const s = P_STYLE[p]
+  return (
+    <span style={{
+      fontSize: 11,
+      padding: '2px 6px',
+      borderRadius: 999,
+      fontWeight: 500,
+      letterSpacing: '0.02em',
+      flexShrink: 0,
+      ...s,
+    }}>
+      {p[0].toUpperCase()}
+    </span>
+  )
+}
+
+// ── Flat task row ──────────────────────────────────────────────────
 function FlatTaskRow({ task, onToggle, onDelete }: {
   task: TaskRow
   onToggle: () => void
@@ -33,24 +69,37 @@ function FlatTaskRow({ task, onToggle, onDelete }: {
 }) {
   const done = task.status === 'done'
   return (
-    <div className="flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-50 group">
+    <div
+      className="group hover:bg-organic-neutral-100 transition-colors"
+      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px var(--space-2)', borderRadius: 'var(--radius-sm)' }}
+    >
       <input
         type="checkbox"
         checked={done}
         onChange={onToggle}
-        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+        style={{ accentColor: 'var(--color-accent)', flexShrink: 0 }}
       />
-      <span className={`flex-1 text-sm ${done ? 'line-through text-slate-400' : 'text-slate-800'}`}>{task.title}</span>
-      {task.due_date && (
-        <span className="text-xs text-slate-400 shrink-0">{task.due_date}</span>
-      )}
-      <span className={`text-xs px-1.5 py-0.5 rounded font-medium shrink-0 ${P_COLORS[task.priority]}`}>
-        {task.priority[0].toUpperCase()}
+      <span style={{
+        flex: 1,
+        fontSize: 13,
+        textDecoration: done ? 'line-through' : 'none',
+        color: done ? 'var(--color-neutral-500)' : 'var(--color-text)',
+      }}>
+        {task.title}
       </span>
+      {task.due_date && (
+        <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', flexShrink: 0 }}>{task.due_date}</span>
+      )}
+      <PriBadge p={task.priority} />
       <button
         onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500 text-xs transition-opacity"
-      >✕</button>
+        className="opacity-0 group-hover:opacity-100 transition-opacity"
+        style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer' }}
+        onMouseEnter={e => (e.currentTarget.style.color = '#ef4444')}
+        onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
+      >
+        ✕
+      </button>
     </div>
   )
 }
@@ -75,24 +124,36 @@ function AddTaskForm({ clients, defaultClientId, defaultCategory, onAdd, onCance
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2 items-center px-2 py-2 bg-slate-50 rounded-lg mt-1 flex-wrap">
+    <form
+      onSubmit={submit}
+      style={{
+        display: 'flex',
+        gap: 'var(--space-2)',
+        alignItems: 'center',
+        padding: 'var(--space-2)',
+        background: 'var(--color-bg)',
+        borderRadius: 'var(--radius-md)',
+        marginTop: 4,
+        flexWrap: 'wrap',
+      }}
+    >
       <input
         autoFocus
         placeholder="Task title"
         value={title}
         onChange={e => setTitle(e.target.value)}
-        className="flex-1 min-w-0 text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        style={{ ...INPUT_STYLE, flex: 1, minWidth: 120 }}
       />
       <input
         type="date"
         value={due}
         onChange={e => setDue(e.target.value)}
-        className="text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        style={INPUT_STYLE}
       />
       <select
         value={priority}
         onChange={e => setPriority(e.target.value as Task['priority'])}
-        className="text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        style={INPUT_STYLE}
       >
         {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
       </select>
@@ -100,14 +161,25 @@ function AddTaskForm({ clients, defaultClientId, defaultCategory, onAdd, onCance
         <select
           value={clientId}
           onChange={e => setClientId(e.target.value)}
-          className="text-sm px-2 py-1.5 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         >
           <option value="">No client</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       )}
-      <button type="button" onClick={onCancel} className="text-sm text-slate-500">✕</button>
-      <button type="submit" className="text-sm bg-indigo-600 text-white px-3 py-1.5 rounded-lg whitespace-nowrap">Add</button>
+      <button
+        type="button"
+        onClick={onCancel}
+        style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer' }}
+      >
+        ✕
+      </button>
+      <button
+        type="submit"
+        style={{ fontSize: 13, fontWeight: 600, padding: '7px 16px', borderRadius: 999, background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}
+      >
+        Add
+      </button>
     </form>
   )
 }
@@ -126,26 +198,39 @@ function ClientGroup({ clientName, tasks, clients, onToggle, onDelete, onAdd }: 
   const clientId = tasks[0]?.client_id ?? undefined
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden">
+    <div style={{
+      background: 'var(--color-bg)',
+      borderRadius: 'var(--radius-md)',
+      boxShadow: 'var(--shadow-sm)',
+      overflow: 'hidden',
+      marginBottom: 'var(--space-2)',
+    }}>
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 text-left"
+        className="hover:bg-organic-neutral-100 transition-colors"
+        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3) var(--space-4)', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
       >
-        <span className="text-sm font-medium text-slate-700">{clientName}</span>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400">{tasks.length} task{tasks.length !== 1 ? 's' : ''}</span>
-          <span className="text-slate-400 text-xs">{open ? '▲' : '▼'}</span>
+        <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{clientName}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11, color: 'var(--color-neutral-500)' }}>{tasks.length} task{tasks.length !== 1 ? 's' : ''}</span>
+          <span style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{open ? '▲' : '▼'}</span>
         </div>
       </button>
+
       {open && (
-        <div className="border-t border-slate-100 px-2 py-1 bg-white">
+        <div style={{ borderTop: '1px solid var(--color-divider)', padding: 'var(--space-1) var(--space-2)' }}>
           {tasks.map(t => (
             <FlatTaskRow key={t.id} task={t} onToggle={() => onToggle(t)} onDelete={() => onDelete(t.id)} />
           ))}
           {adding
             ? <AddTaskForm clients={clients} defaultClientId={clientId} defaultCategory="work"
                 onAdd={f => { onAdd(f); setAdding(false) }} onCancel={() => setAdding(false)} />
-            : <button onClick={() => setAdding(true)} className="text-xs text-indigo-600 hover:text-indigo-700 px-2 py-1 mt-0.5">+ Add task</button>
+            : <button
+                onClick={() => setAdding(true)}
+                style={{ fontSize: 12, color: 'var(--color-accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 'var(--space-2)' }}
+              >
+                + Add task
+              </button>
           }
         </div>
       )}
@@ -166,14 +251,27 @@ function FlatSection({ title, tasks, category, clients, onToggle, onDelete, onAd
   const [adding, setAdding] = useState(false)
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-      <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <h3 className="font-medium text-sm text-slate-700">{title}</h3>
-        <button onClick={() => setAdding(true)} className="text-xs text-indigo-600 hover:text-indigo-700">+ Add task</button>
+    <div style={CARD_OUTER}>
+      <div style={{
+        padding: 'var(--space-3) var(--space-4)',
+        borderBottom: '1px solid var(--color-divider)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <h3 style={{ margin: 0, fontSize: 13, fontFamily: 'var(--font-heading)', letterSpacing: '-0.01em', color: 'var(--color-text)' }}>{title}</h3>
+        <button
+          onClick={() => setAdding(true)}
+          style={{ fontSize: 12, color: 'var(--color-accent)', background: 'none', border: 'none', cursor: 'pointer' }}
+        >
+          + Add task
+        </button>
       </div>
-      <div className="px-2 py-2">
+      <div style={{ padding: 'var(--space-2)' }}>
         {tasks.length === 0 && !adding && (
-          <p className="px-2 py-2 text-sm text-slate-400 italic">No {title.toLowerCase()} tasks</p>
+          <p style={{ padding: 'var(--space-2)', fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', margin: 0 }}>
+            No {title.toLowerCase()} tasks
+          </p>
         )}
         {tasks.map(t => (
           <FlatTaskRow key={t.id} task={t} onToggle={() => onToggle(t)} onDelete={() => onDelete(t.id)} />
@@ -207,11 +305,11 @@ function PersonalTaskCard({ task, onToggle, onDelete, onAddSubtask, onToggleSubt
   const [stepInput, setStepInput]   = useState('')
   const stepRef = useRef<HTMLInputElement>(null)
 
-  const subtasks   = [...task.task_subtasks].sort((a, b) => a.order_index - b.order_index)
-  const hasSubs    = subtasks.length > 0
-  const doneSubs   = subtasks.filter(s => s.is_completed).length
+  const subtasks    = [...task.task_subtasks].sort((a, b) => a.order_index - b.order_index)
+  const hasSubs     = subtasks.length > 0
+  const doneSubs    = subtasks.filter(s => s.is_completed).length
   const allSubsDone = hasSubs && doneSubs === subtasks.length
-  const done       = task.status === 'done' || allSubsDone
+  const done        = task.status === 'done' || allSubsDone
 
   function openAddStep() {
     setExpanded(true)
@@ -224,103 +322,147 @@ function PersonalTaskCard({ task, onToggle, onDelete, onAddSubtask, onToggleSubt
     if (!stepInput.trim()) return
     onAddSubtask(stepInput.trim())
     setStepInput('')
-    // keep form open for rapid entry
     stepRef.current?.focus()
   }
 
   return (
-    <div className={`rounded-xl border overflow-hidden transition-colors ${done ? 'border-slate-100 bg-slate-50/50' : 'border-slate-200 bg-white'}`}>
+    <div style={{
+      background: done ? 'transparent' : 'var(--color-bg)',
+      borderRadius: 'var(--radius-md)',
+      boxShadow: done ? 'none' : 'var(--shadow-sm)',
+      border: done ? '1px solid var(--color-divider)' : 'none',
+      overflow: 'hidden',
+      opacity: done ? 0.65 : 1,
+      transition: 'opacity 0.2s',
+      marginBottom: 'var(--space-2)',
+    }}>
 
-      {/* ── Parent row ─────────────────────────────────────── */}
-      <div className="flex items-center gap-2 px-3 py-2.5 group">
-        {/* Checkbox: disabled (indicator only) when subtasks exist */}
+      {/* Parent row */}
+      <div className="group" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 'var(--space-2) var(--space-3)' }}>
         <input
           type="checkbox"
           checked={done}
           onChange={hasSubs ? undefined : onToggle}
           disabled={hasSubs}
           title={hasSubs ? 'Complete all steps to finish this task' : undefined}
-          className={`h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0 ${hasSubs ? 'cursor-default opacity-60' : 'cursor-pointer'}`}
+          style={{ accentColor: 'var(--color-accent)', flexShrink: 0, cursor: hasSubs ? 'default' : 'pointer', opacity: hasSubs ? 0.6 : 1 }}
         />
 
-        {/* Title — tapping expands/collapses when subtasks exist */}
         <button
           type="button"
           onClick={hasSubs ? () => setExpanded(e => !e) : undefined}
-          className={`flex-1 text-sm text-left min-w-0 ${done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} ${hasSubs ? 'cursor-pointer' : 'cursor-default'}`}
+          style={{
+            flex: 1,
+            textAlign: 'left',
+            background: 'none',
+            border: 'none',
+            cursor: hasSubs ? 'pointer' : 'default',
+            minWidth: 0,
+            fontSize: 13,
+            fontWeight: done ? 400 : 500,
+            color: done ? 'var(--color-neutral-500)' : 'var(--color-text)',
+            textDecoration: done ? 'line-through' : 'none',
+            padding: 0,
+          }}
         >
           {task.title}
         </button>
 
-        {/* Progress badge */}
         {hasSubs && (
-          <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded-full font-semibold tabular-nums ${
-            allSubsDone ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-50 text-blue-600'
-          }`}>
+          <span style={{
+            fontSize: 11,
+            padding: '2px 7px',
+            borderRadius: 999,
+            fontWeight: 600,
+            flexShrink: 0,
+            background: allSubsDone ? 'var(--color-accent-2-100)' : 'var(--color-neutral-100)',
+            color: allSubsDone ? 'var(--color-accent-2-700)' : 'var(--color-neutral-600)',
+          }}>
             {doneSubs}/{subtasks.length}
           </span>
         )}
 
         {task.due_date && (
-          <span className="text-xs text-slate-400 shrink-0 hidden sm:inline">{task.due_date}</span>
+          <span
+            className="hidden sm:inline"
+            style={{ fontSize: 11, color: 'var(--color-neutral-500)', flexShrink: 0 }}
+          >
+            {task.due_date}
+          </span>
         )}
 
-        <span className={`text-xs px-1.5 py-0.5 rounded font-medium shrink-0 ${P_COLORS[task.priority]}`}>
-          {task.priority[0].toUpperCase()}
-        </span>
+        <PriBadge p={task.priority} />
 
-        {/* Add step button — always visible on mobile, hover-only on desktop */}
         <button
           type="button"
           onClick={openAddStep}
           title="Add step"
-          className="text-slate-300 hover:text-indigo-500 text-sm transition-colors shrink-0 sm:opacity-0 sm:group-hover:opacity-100"
+          className="sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+          style={{ fontSize: 16, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
+          onMouseEnter={e => (e.currentTarget.style.color = 'var(--color-accent)')}
+          onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
         >
           ⊕
         </button>
 
-        {/* Collapse/expand chevron — only when subtasks exist */}
         {hasSubs && (
           <button
             type="button"
             onClick={() => setExpanded(e => !e)}
-            className="text-slate-300 text-[10px] shrink-0"
+            style={{ fontSize: 10, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
             aria-label={expanded ? 'Collapse' : 'Expand'}
           >
             {expanded ? '▲' : '▼'}
           </button>
         )}
 
-        {/* Delete button */}
         <button
           type="button"
           onClick={onDelete}
-          title="Delete task"
-          className="text-slate-300 hover:text-red-500 text-xs transition-colors shrink-0 sm:opacity-0 sm:group-hover:opacity-100"
+          className="sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+          style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
+          onMouseEnter={e => (e.currentTarget.style.color = '#ef4444')}
+          onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
         >
           ✕
         </button>
       </div>
 
-      {/* ── Subtask list ──────────────────────────────────── */}
+      {/* Subtask list */}
       {(hasSubs || addingStep) && expanded && (
-        <div className="border-t border-slate-100 bg-slate-50/60 px-3 pb-2 pt-1 space-y-0.5">
+        <div style={{
+          borderTop: '1px solid var(--color-divider)',
+          background: 'var(--color-surface)',
+          padding: 'var(--space-2) var(--space-3)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}>
           {subtasks.map(s => (
-            <div key={s.id} className="flex items-center gap-2 py-1.5 group/sub">
-              <span className="text-slate-200 text-xs shrink-0 select-none">└</span>
+            <div key={s.id} className="group/sub" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+              <span style={{ color: 'var(--color-neutral-300)', fontSize: 11, flexShrink: 0, userSelect: 'none' }}>└</span>
               <input
                 type="checkbox"
                 checked={s.is_completed}
                 onChange={() => onToggleSubtask(s.id, !s.is_completed)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer"
+                style={{ accentColor: 'var(--color-accent)', flexShrink: 0, cursor: 'pointer', width: 13, height: 13 }}
               />
-              <span className={`flex-1 text-xs leading-snug ${s.is_completed ? 'line-through text-slate-400' : 'text-slate-700'}`}>
+              <span style={{
+                flex: 1,
+                fontSize: 12,
+                lineHeight: 1.3,
+                textDecoration: s.is_completed ? 'line-through' : 'none',
+                color: s.is_completed ? 'var(--color-neutral-500)' : 'var(--color-text)',
+              }}>
                 {s.title}
               </span>
               <button
                 type="button"
                 onClick={() => onDeleteSubtask(s.id)}
-                className="text-slate-300 hover:text-red-400 text-xs transition-colors shrink-0 opacity-0 group-hover/sub:opacity-100"
+                className="opacity-0 group-hover/sub:opacity-100 transition-opacity"
+                style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer' }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#f87171')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
                 aria-label="Delete step"
               >
                 ✕
@@ -328,30 +470,38 @@ function PersonalTaskCard({ task, onToggle, onDelete, onAddSubtask, onToggleSubt
             </div>
           ))}
 
-          {/* Inline add-step form */}
           {addingStep ? (
-            <form onSubmit={submitStep} className="flex items-center gap-1.5 py-1">
-              <span className="text-slate-200 text-xs shrink-0 select-none">└</span>
+            <form onSubmit={submitStep} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 4 }}>
+              <span style={{ color: 'var(--color-neutral-300)', fontSize: 11, flexShrink: 0, userSelect: 'none' }}>└</span>
               <input
                 ref={stepRef}
                 value={stepInput}
                 onChange={e => setStepInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Escape') { setAddingStep(false); setStepInput('') } }}
                 placeholder="Add step…"
-                className="flex-1 text-xs px-2 py-1 rounded border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
+                style={{ flex: 1, fontSize: 12, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--color-divider)', background: 'var(--color-bg)', color: 'var(--color-text)', outline: 'none' }}
               />
-              <button type="button" onClick={() => { setAddingStep(false); setStepInput('') }}
-                className="text-xs text-slate-400 px-1">✕</button>
-              <button type="submit"
-                className="text-xs bg-indigo-600 text-white px-2 py-1 rounded">Add</button>
+              <button
+                type="button"
+                onClick={() => { setAddingStep(false); setStepInput('') }}
+                style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+              <button
+                type="submit"
+                style={{ fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 999, background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer' }}
+              >
+                Add
+              </button>
             </form>
           ) : (
             <button
               type="button"
               onClick={openAddStep}
-              className="flex items-center gap-1.5 text-xs text-indigo-500 hover:text-indigo-700 py-1 w-full text-left"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-accent)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', textAlign: 'left', width: '100%' }}
             >
-              <span className="text-slate-200 select-none">└</span>
+              <span style={{ color: 'var(--color-neutral-300)', fontSize: 11, userSelect: 'none' }}>└</span>
               <span>Add step</span>
             </button>
           )}
@@ -374,15 +524,26 @@ function PersonalSection({ tasks, onToggle, onDelete, onAdd, onAddSubtask, onTog
   const [adding, setAdding] = useState(false)
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-      <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <h3 className="font-medium text-sm text-slate-700">Personal</h3>
-        <button onClick={() => setAdding(true)} className="text-xs text-indigo-600 hover:text-indigo-700">+ Add task</button>
+    <div style={CARD_OUTER}>
+      <div style={{
+        padding: 'var(--space-3) var(--space-4)',
+        borderBottom: '1px solid var(--color-divider)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <h3 style={{ margin: 0, fontSize: 13, fontFamily: 'var(--font-heading)', letterSpacing: '-0.01em', color: 'var(--color-text)' }}>Personal</h3>
+        <button
+          onClick={() => setAdding(true)}
+          style={{ fontSize: 12, color: 'var(--color-accent)', background: 'none', border: 'none', cursor: 'pointer' }}
+        >
+          + Add task
+        </button>
       </div>
 
-      <div className="px-3 py-2 space-y-1.5">
+      <div style={{ padding: 'var(--space-3)' }}>
         {tasks.length === 0 && !adding && (
-          <p className="px-2 py-2 text-sm text-slate-400 italic">No personal tasks</p>
+          <p style={{ padding: 'var(--space-2)', fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', margin: 0 }}>No personal tasks</p>
         )}
 
         {tasks.map(t => (
@@ -472,7 +633,6 @@ export default function TasksTab() {
 
   async function addSubtask(taskId: string, title: string) {
     if (!user) return
-    // Determine next order_index
     const task = tasks.find(t => t.id === taskId)
     const maxIdx = (task?.task_subtasks ?? []).reduce((m, s) => Math.max(m, s.order_index), -1)
 
@@ -539,7 +699,9 @@ export default function TasksTab() {
 
   // ── Derived data ─────────────────────────────────────────────────
 
-  if (loading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (loading) return (
+    <p style={{ padding: 'var(--space-8)', fontSize: 13, color: 'var(--color-neutral-500)' }}>Loading…</p>
+  )
 
   const workTasks = tasks.filter(t => t.category === 'work')
   const relTasks  = tasks.filter(t => t.category === 'relationship')
@@ -554,17 +716,17 @@ export default function TasksTab() {
   })
 
   return (
-    <div className="space-y-5">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
 
       {/* Work ─────────────────────────────────────────────────────── */}
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-indigo-900 text-base">Work</h2>
-        </div>
+        <h2 style={{ margin: '0 0 var(--space-3)', fontSize: 15, fontFamily: 'var(--font-heading)', color: 'var(--color-accent-800)', letterSpacing: '-0.01em' }}>
+          Work
+        </h2>
         {clientMap.size === 0 ? (
-          <p className="text-sm text-slate-400 italic px-1">No work tasks</p>
+          <p style={{ fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic' }}>No work tasks</p>
         ) : (
-          <div className="space-y-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
             {[...clientMap.entries()].map(([key, { name, tasks: ct }]) => (
               <ClientGroup
                 key={key}
@@ -578,7 +740,7 @@ export default function TasksTab() {
             ))}
           </div>
         )}
-        <div className="mt-2">
+        <div style={{ marginTop: 'var(--space-2)' }}>
           <FlatSection
             title="Unassigned Work"
             tasks={[]}
