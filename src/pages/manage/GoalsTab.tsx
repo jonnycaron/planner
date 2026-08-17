@@ -256,7 +256,7 @@ export default function GoalsTab() {
   const personalGoals = goals.filter(g => g.category !== 'work')
 
   return (
-    <div className="flex gap-5">
+    <div className="flex flex-col md:flex-row gap-4 md:gap-5">
       <Column
         title="Work"
         accentClass="bg-indigo-50 text-indigo-900"

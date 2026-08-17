@@ -26,11 +26,11 @@ const EVENT_TYPES = [
 ] as const
 
 const EVENT_META: Record<string, { label: string; color: string; dot: string }> = {
-  call:               { label: 'Call',               color: 'bg-sky-100 text-sky-700',       dot: 'bg-sky-500'       },
-  milestone:          { label: 'Milestone',           color: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
-  stakeholder_update: { label: 'Stakeholder Update',  color: 'bg-purple-100 text-purple-700', dot: 'bg-purple-500'   },
-  task_completed:     { label: 'Task Completed',      color: 'bg-indigo-100 text-indigo-700', dot: 'bg-indigo-500'   },
-  next_steps:         { label: 'Next Steps',          color: 'bg-amber-100 text-amber-700',   dot: 'bg-amber-500'    },
+  call:               { label: 'Call',               color: 'bg-sky-100 text-sky-700',          dot: 'bg-sky-500'       },
+  milestone:          { label: 'Milestone',           color: 'bg-emerald-100 text-emerald-700',  dot: 'bg-emerald-500'   },
+  stakeholder_update: { label: 'Stakeholder Update',  color: 'bg-purple-100 text-purple-700',    dot: 'bg-purple-500'    },
+  task_completed:     { label: 'Task Completed',      color: 'bg-indigo-100 text-indigo-700',    dot: 'bg-indigo-500'    },
+  next_steps:         { label: 'Next Steps',          color: 'bg-amber-100 text-amber-700',      dot: 'bg-amber-500'     },
 }
 
 const TODAY = new Date().toISOString().split('T')[0]
@@ -93,16 +93,17 @@ function AiSummaryModal({
 // ── Client card ────────────────────────────────────────────
 
 function ClientCard({
-  client, userId, onStatusChange,
+  client, userId, onStatusChange, onDelete,
 }: {
   client: Client
   userId: string
   onStatusChange: (id: string, status: string) => void
+  onDelete: (id: string) => void
 }) {
-  const [expanded, setExpanded]       = useState(false)
-  const [activeTab, setActiveTab]     = useState<'timeline' | 'stakeholders'>('timeline')
-  const [events, setEvents]           = useState<ClientEvent[]>([])
-  const [contacts, setContacts]       = useState<ClientContact[]>([])
+  const [expanded, setExpanded]           = useState(false)
+  const [activeTab, setActiveTab]         = useState<'timeline' | 'stakeholders'>('timeline')
+  const [events, setEvents]               = useState<ClientEvent[]>([])
+  const [contacts, setContacts]           = useState<ClientContact[]>([])
   const [loadingDetail, setLoadingDetail] = useState(false)
 
   // Log event form
@@ -117,13 +118,13 @@ function ClientCard({
   const [saving, setSaving] = useState(false)
 
   // AI modal
-  const [aiText, setAiText]         = useState('')
-  const [aiLoading, setAiLoading]   = useState(false)
+  const [aiText, setAiText]           = useState('')
+  const [aiLoading, setAiLoading]     = useState(false)
   const [showAiModal, setShowAiModal] = useState(false)
 
   // Add contact form
   const [showAddContact, setShowAddContact] = useState(false)
-  const [contactForm, setContactForm] = useState({ name: '', role: '', notes: '' })
+  const [contactForm, setContactForm]       = useState({ name: '', role: '', notes: '' })
 
   async function loadDetail() {
     setLoadingDetail(true)
@@ -149,76 +150,118 @@ function ClientCard({
     setExpanded(e => !e)
   }
 
+  // Saves the event only — no AI involved
   async function saveEvent() {
     if (!logForm.title.trim()) return
     setSaving(true)
 
-    const { data } = await supabase
-      .from('client_events')
-      .insert({
-        client_id:    client.id,
-        user_id:      userId,
-        event_type:   logForm.event_type,
-        title:        logForm.title.trim(),
-        notes:        logForm.notes.trim() || null,
-        stakeholders: logForm.stakeholders.trim() || null,
-        event_date:   logForm.event_date,
-      })
-      .select()
-      .single()
-
-    if (data) {
-      setEvents(prev => [data as ClientEvent, ...prev])
-      const savedForm = { ...logForm }
-      setShowLogForm(false)
-      setLogForm({ event_type: 'call', title: '', notes: '', stakeholders: '', event_date: TODAY })
-
-      // Generate AI summary
-      setAiLoading(true)
-      setShowAiModal(true)
-      try {
-        const details = [
-          `Type: ${EVENT_META[savedForm.event_type]?.label ?? savedForm.event_type}`,
-          `Client: ${client.name}`,
-          `Date: ${savedForm.event_date}`,
-          `Title: ${savedForm.title}`,
-          savedForm.notes        ? `Notes: ${savedForm.notes}`             : null,
-          savedForm.stakeholders ? `Stakeholders: ${savedForm.stakeholders}` : null,
-        ].filter(Boolean).join('. ')
-
-        const prompt =
-          `Write a concise Salesforce activity log entry for the following client interaction. ` +
-          `Format: 2-3 sentences, professional tone, past tense, include outcome and next steps if present. ` +
-          `Event: ${details}`
-
-        const text = await generateReview(prompt)
-        setAiText(text)
-      } catch {
-        setAiText('Failed to generate summary. Check that VITE_ANTHROPIC_API_KEY is set.')
-      }
-      setAiLoading(false)
+    const payload = {
+      client_id:    client.id,
+      user_id:      userId,
+      event_type:   logForm.event_type,
+      title:        logForm.title.trim(),
+      notes:        logForm.notes.trim() || null,
+      stakeholders: logForm.stakeholders.trim() || null,
+      event_date:   logForm.event_date,
     }
+
+    const { error } = await supabase.from('client_events').insert(payload)
+
+    if (error) {
+      alert(`Failed to log event: ${error.message}`)
+      setSaving(false)
+      return
+    }
+
+    // Build the display object locally — don't depend on select-after-insert
+    const newEvent: ClientEvent = {
+      id:           crypto.randomUUID(),
+      created_at:   new Date().toISOString(),
+      ...payload,
+    }
+    setEvents(prev => [newEvent, ...prev])
+    setShowLogForm(false)
+    setLogForm({ event_type: 'call', title: '', notes: '', stakeholders: '', event_date: TODAY })
     setSaving(false)
+  }
+
+  // Summarises the client's full event history — separate deliberate action
+  async function generateSummary() {
+    if (events.length === 0) return
+    setAiLoading(true)
+    setShowAiModal(true)
+    try {
+      const timeline = events
+        .slice()
+        .sort((a, b) => a.event_date.localeCompare(b.event_date))
+        .map(ev => [
+          `[${ev.event_date}] ${EVENT_META[ev.event_type]?.label ?? ev.event_type}: ${ev.title}`,
+          ev.notes        && `Notes: ${ev.notes}`,
+          ev.stakeholders && `Stakeholders: ${ev.stakeholders}`,
+        ].filter(Boolean).join(' | '))
+        .join('\n')
+
+      const prompt =
+        `Write a Salesforce activity log entry summarising the full engagement history for client "${client.name}". ` +
+        `Format: 3–4 sentences, professional tone, past tense, covering key milestones, outcomes, and current deal status. ` +
+        `Events:\n${timeline}`
+
+      const text = await generateReview(prompt)
+      setAiText(text)
+    } catch {
+      setAiText('Failed to generate summary. Check that VITE_ANTHROPIC_API_KEY is set.')
+    }
+    setAiLoading(false)
+  }
+
+  async function deleteClient() {
+    // Fetch event count for accurate confirmation message
+    const { count } = await supabase
+      .from('client_events')
+      .select('*', { count: 'exact', head: true })
+      .eq('client_id', client.id)
+
+    const n = count ?? 0
+    const confirmed = window.confirm(
+      `Delete "${client.name}"?\n\n` +
+      `This will permanently delete this client and ${n} logged event${n !== 1 ? 's' : ''}. ` +
+      `This cannot be undone.`
+    )
+    if (!confirmed) return
+
+    // Delete dependents before the client to avoid FK errors
+    await supabase.from('client_events').delete().eq('client_id', client.id)
+    await supabase.from('client_contacts').delete().eq('client_id', client.id)
+    await supabase.from('clients').delete().eq('id', client.id)
+    onDelete(client.id)
   }
 
   async function saveContact() {
     if (!contactForm.name.trim()) return
-    const { data } = await supabase
-      .from('client_contacts')
-      .insert({
-        client_id: client.id,
-        user_id:   userId,
-        name:      contactForm.name.trim(),
-        role:      contactForm.role.trim() || null,
-        notes:     contactForm.notes.trim() || null,
-      })
-      .select()
-      .single()
-    if (data) {
-      setContacts(prev => [...prev, data as ClientContact])
-      setShowAddContact(false)
-      setContactForm({ name: '', role: '', notes: '' })
+
+    const payload = {
+      client_id: client.id,
+      user_id:   userId,
+      name:      contactForm.name.trim(),
+      role:      contactForm.role.trim() || null,
+      notes:     contactForm.notes.trim() || null,
     }
+
+    const { error } = await supabase.from('client_contacts').insert(payload)
+
+    if (error) {
+      alert(`Failed to add contact: ${error.message}`)
+      return
+    }
+
+    const newContact: ClientContact = {
+      id:         crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+      ...payload,
+    }
+    setContacts(prev => [...prev, newContact])
+    setShowAddContact(false)
+    setContactForm({ name: '', role: '', notes: '' })
   }
 
   async function deleteContact(id: string) {
@@ -272,7 +315,7 @@ function ClientCard({
       {expanded && (
         <div className="border-t border-slate-100">
 
-          {/* POC status selector */}
+          {/* Stage selector + Delete */}
           <div className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Stage</span>
             {POC_STATUSES.map(s => (
@@ -288,6 +331,12 @@ function ClientCard({
                 {s}
               </button>
             ))}
+            <button
+              onClick={deleteClient}
+              className="ml-auto text-xs text-red-400 hover:text-red-600 transition-colors shrink-0 font-medium"
+            >
+              Delete client
+            </button>
           </div>
 
           {/* Tab bar */}
@@ -314,15 +363,27 @@ function ClientCard({
           ) : activeTab === 'timeline' ? (
             /* ── Timeline tab ── */
             <div className="p-4">
-              {!showLogForm && (
-                <button
-                  onClick={() => setShowLogForm(true)}
-                  className="mb-4 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
-                >
-                  + Log Event
-                </button>
-              )}
+              {/* Action bar — Log Event and Generate Summary are independent */}
+              <div className="flex items-center gap-2 mb-4 flex-wrap">
+                {!showLogForm && (
+                  <button
+                    onClick={() => setShowLogForm(true)}
+                    className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
+                  >
+                    + Log Event
+                  </button>
+                )}
+                {events.length > 0 && (
+                  <button
+                    onClick={generateSummary}
+                    className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-200 transition-colors"
+                  >
+                    Generate Summary
+                  </button>
+                )}
+              </div>
 
+              {/* Log event form */}
               {showLogForm && (
                 <div className="mb-5 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                   <div className="flex gap-3 flex-wrap">
@@ -374,7 +435,7 @@ function ClientCard({
                       disabled={saving || !logForm.title.trim()}
                       className="text-sm bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                     >
-                      {saving ? 'Saving…' : 'Save & Generate Summary'}
+                      {saving ? 'Saving…' : 'Log Event'}
                     </button>
                   </div>
                 </div>
@@ -382,7 +443,7 @@ function ClientCard({
 
               {/* Timeline */}
               {events.length === 0 ? (
-                <p className="text-sm text-slate-400 italic py-4">No events logged yet. Use "Log Event" to record calls, milestones, and updates.</p>
+                <p className="text-sm text-slate-400 italic py-4">No events logged yet. Use "+ Log Event" to record calls, milestones, and updates.</p>
               ) : (
                 <div className="space-y-0">
                   {events.map((ev, i) => (
@@ -623,7 +684,10 @@ export default function Clients() {
     setClients(prev => prev.map(c => c.id === id ? { ...c, poc_status: status } : c))
   }
 
-  // Group clients by poc_status for the summary bar
+  function handleDelete(id: string) {
+    setClients(prev => prev.filter(c => c.id !== id))
+  }
+
   const statusCounts = clients.reduce<Record<string, number>>((acc, c) => {
     const s = c.poc_status ?? 'Discovery'
     acc[s] = (acc[s] ?? 0) + 1
@@ -688,6 +752,7 @@ export default function Clients() {
               client={c}
               userId={user!.id}
               onStatusChange={handleStatusChange}
+              onDelete={handleDelete}
             />
           ))}
         </div>
