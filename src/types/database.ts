@@ -376,6 +376,43 @@ export interface Database {
         }
         Relationships: []
       }
+      task_subtasks: {
+        Row: {
+          id: string
+          task_id: string
+          user_id: string
+          title: string
+          is_completed: boolean
+          completed_at: string | null
+          order_index: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          task_id: string
+          user_id: string
+          title: string
+          is_completed?: boolean
+          completed_at?: string | null
+          order_index?: number
+          created_at?: string
+        }
+        Update: {
+          title?: string
+          is_completed?: boolean
+          completed_at?: string | null
+          order_index?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'task_subtasks_task_id_fkey'
+            columns: ['task_id']
+            isOneToOne: false
+            referencedRelation: 'tasks'
+            referencedColumns: ['id']
+          }
+        ]
+      }
       reminders: {
         Row: {
           id: string
@@ -434,3 +471,4 @@ export type JournalEntry = Database['public']['Tables']['journal_entries']['Row'
 export type Reminder = Database['public']['Tables']['reminders']['Row']
 export type ClientEvent   = Database['public']['Tables']['client_events']['Row']
 export type ClientContact = Database['public']['Tables']['client_contacts']['Row']
+export type Subtask       = Database['public']['Tables']['task_subtasks']['Row']
