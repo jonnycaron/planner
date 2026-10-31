@@ -453,6 +453,222 @@ export interface Database {
           }
         ]
       }
+      philosophy_doc: {
+        Row: {
+          id: string
+          user_id: string
+          content: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          content?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          content?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      philosophy_reflections: {
+        Row: {
+          id: string
+          user_id: string
+          content: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          content: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          content?: string
+        }
+        Relationships: []
+      }
+      philosophy_versions: {
+        Row: {
+          id: string
+          user_id: string
+          version_number: number
+          content: string
+          note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          version_number: number
+          content: string
+          note?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          version_number?: number
+          content?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
+      philosophy_version_sources: {
+        Row: {
+          version_id: string
+          reflection_id: string
+        }
+        Insert: {
+          version_id: string
+          reflection_id: string
+        }
+        Update: {
+          version_id?: string
+          reflection_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'philosophy_version_sources_version_id_fkey'
+            columns: ['version_id']
+            isOneToOne: false
+            referencedRelation: 'philosophy_versions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'philosophy_version_sources_reflection_id_fkey'
+            columns: ['reflection_id']
+            isOneToOne: false
+            referencedRelation: 'philosophy_reflections'
+            referencedColumns: ['id']
+          }
+        ]
+      }
+      financial_accounts: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          type: string
+          balance: number
+          target: number | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          type?: string
+          balance?: number
+          target?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          type?: string
+          balance?: number
+          target?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      financial_net_worth_target: {
+        Row: {
+          id: string
+          user_id: string
+          target: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          target: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          target?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      financial_spending: {
+        Row: {
+          id: string
+          user_id: string
+          category: string
+          month: string
+          amount: number
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          category: string
+          month: string
+          amount?: number
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          category?: string
+          month?: string
+          amount?: number
+        }
+        Relationships: []
+      }
+      financial_net_worth_history: {
+        Row: {
+          id: string
+          user_id: string
+          recorded_at: string
+          total: number
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          recorded_at?: string
+          total: number
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          recorded_at?: string
+          total?: number
+        }
+        Relationships: []
+      }
+      financial_journal_entries: {
+        Row: {
+          id: string
+          user_id: string
+          content: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          content: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          content?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: Record<string, never>
@@ -469,6 +685,15 @@ export type Goal = Database['public']['Tables']['goals']['Row']
 export type GoalItem = Database['public']['Tables']['goal_items']['Row']
 export type JournalEntry = Database['public']['Tables']['journal_entries']['Row']
 export type Reminder = Database['public']['Tables']['reminders']['Row']
-export type ClientEvent   = Database['public']['Tables']['client_events']['Row']
-export type ClientContact = Database['public']['Tables']['client_contacts']['Row']
-export type Subtask       = Database['public']['Tables']['task_subtasks']['Row']
+export type ClientEvent          = Database['public']['Tables']['client_events']['Row']
+export type ClientContact        = Database['public']['Tables']['client_contacts']['Row']
+export type Subtask              = Database['public']['Tables']['task_subtasks']['Row']
+export type PhilosophyDoc            = Database['public']['Tables']['philosophy_doc']['Row']
+export type PhilosophyReflection     = Database['public']['Tables']['philosophy_reflections']['Row']
+export type PhilosophyVersion        = Database['public']['Tables']['philosophy_versions']['Row']
+export type PhilosophyVersionSource  = Database['public']['Tables']['philosophy_version_sources']['Row']
+export type FinancialAccount          = Database['public']['Tables']['financial_accounts']['Row']
+export type FinancialSpending         = Database['public']['Tables']['financial_spending']['Row']
+export type FinancialNetWorthHistory  = Database['public']['Tables']['financial_net_worth_history']['Row']
+export type FinancialNetWorthTarget   = Database['public']['Tables']['financial_net_worth_target']['Row']
+export type FinancialJournalEntry     = Database['public']['Tables']['financial_journal_entries']['Row']

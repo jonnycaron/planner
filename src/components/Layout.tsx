@@ -3,12 +3,14 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const NAV = [
-  { to: '/today',   label: 'Today'   },
-  { to: '/manage',  label: 'Manage'  },
-  { to: '/journal', label: 'Journal' },
-  { to: '/history', label: 'History' },
-  { to: '/review',  label: '360'     },
-  { to: '/clients', label: 'Clients' },
+  { to: '/today',      label: 'Today'      },
+  { to: '/manage',     label: 'Manage'     },
+  { to: '/journal',    label: 'Journal'    },
+  { to: '/history',    label: 'History'    },
+  { to: '/review',     label: '360'        },
+  { to: '/clients',    label: 'Clients'    },
+  { to: '/philosophy', label: 'Philosophy' },
+  { to: '/financial',  label: 'Finance'    },
 ]
 
 function MobileFABNav() {

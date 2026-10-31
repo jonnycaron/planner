@@ -1,23 +1,37 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
-import type { Task, Habit, HabitLog, Client } from '../types/database'
+import type { Task, Habit, HabitLog, Client, Goal, GoalItem, Reminder } from '../types/database'
 
-type TaskWithClient = Task & { clients: Pick<Client, 'name' | 'company'> | null }
+type SubtaskRow = {
+  id: string
+  title: string
+  is_completed: boolean
+  completed_at: string | null
+  order_index: number
+}
+
+type TaskWithClient = Task & { clients: Pick<Client, 'name' | 'company'> | null; task_subtasks: SubtaskRow[] }
 type HabitWithStatus = Habit & { completed: boolean; logId: string | undefined }
 type ClientSummary   = Pick<Client, 'id' | 'name' | 'poc_status'>
+type GoalWithItems   = Goal & { goal_items: Pick<GoalItem, 'id' | 'is_completed'>[] }
 
 const TODAY = new Date().toISOString().split('T')[0]
-const TODAY_DOW = (new Date().getDay() + 6) % 7 // 0=Mon … 6=Sun
+const TODAY_JS_DOW = new Date().getDay() // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat — matches days_of_week storage
 
 const _tom = new Date()
 _tom.setDate(_tom.getDate() + 1)
 const TOMORROW = _tom.toISOString().split('T')[0]
 
+const _now        = new Date()
+const MONTH_START = `${TODAY.slice(0, 7)}-01`
+const MONTH_END   = new Date(_now.getFullYear(), _now.getMonth() + 1, 1).toISOString().slice(0, 10)
+
 const DAY_LABEL = new Date().toLocaleDateString('en-GB', {
   weekday: 'long', day: 'numeric', month: 'long',
 })
-const DAY_TYPE = [1, 3].includes(TODAY_DOW) ? 'office day' : TODAY_DOW <= 4 ? 'WFH' : 'weekend'
+const DAY_TYPE = [2, 4].includes(TODAY_JS_DOW) ? 'office day' : TODAY_JS_DOW >= 1 && TODAY_JS_DOW <= 5 ? 'WFH' : 'weekend'
 
 // ── Organic styling helpers ─────────────────────────────────
 
@@ -132,10 +146,17 @@ function OrgTomorrowSection({ tasks }: { tasks: TaskWithClient[] }) {
   )
 }
 
-function OrgTaskCard({ task, onToggle, onRollover }: {
-  task: TaskWithClient; onToggle: () => void; onRollover?: () => void
+function OrgTaskCard({ task, onToggle, onRollover, onToggleSubtask }: {
+  task: TaskWithClient
+  onToggle: () => void
+  onRollover?: () => void
+  onToggleSubtask?: (subtaskId: string, done: boolean) => void
 }) {
   const done = task.status === 'done'
+  const [expanded, setExpanded] = useState(false)
+  const subtasks = [...(task.task_subtasks ?? [])].sort((a, b) => a.order_index - b.order_index)
+  const hasSubs  = subtasks.length > 0
+  const doneSubs = subtasks.filter(s => s.is_completed).length
 
   if (done) {
     return (
@@ -155,44 +176,94 @@ function OrgTaskCard({ task, onToggle, onRollover }: {
         background: 'var(--color-bg)',
         borderRadius: 'calc(var(--radius-lg) * 1.15)',
         boxShadow: 'var(--shadow-sm)',
-        padding: 'var(--space-3)',
         marginBottom: 'var(--space-2)',
-        gap: 'var(--space-1)',
-        display: 'flex',
-        flexDirection: 'column',
+        overflow: 'hidden',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--space-3)' }}>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer', flex: 1, minWidth: 0 }}>
-          <input
-            type="checkbox"
-            checked={false}
-            onChange={onToggle}
-            style={{ marginTop: 3, accentColor: 'var(--color-accent)', flexShrink: 0 }}
-          />
-          <span style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, wordBreak: 'break-word' }}>{task.title}</p>
-            {task.clients && (
-              <p style={{ margin: '3px 0 0', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 50%, transparent)' }}>
-                {task.clients.name}
-              </p>
-            )}
-          </span>
-        </label>
+      {/* Row: clicking the body expands subtasks; checkbox stops propagation so it only toggles completion */}
+      <div
+        onClick={hasSubs ? () => setExpanded(e => !e) : undefined}
+        style={{
+          padding: 'var(--space-3)',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 8,
+          cursor: hasSubs ? 'pointer' : 'default',
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={false}
+          onChange={onToggle}
+          onClick={e => e.stopPropagation()}
+          style={{ marginTop: 3, accentColor: 'var(--color-accent)', flexShrink: 0 }}
+        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, wordBreak: 'break-word' }}>{task.title}</p>
+          {task.clients && (
+            <p style={{ margin: '3px 0 0', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 50%, transparent)' }}>
+              {task.clients.name}
+            </p>
+          )}
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {hasSubs && (
+            <span style={{
+              fontSize: 11, padding: '2px 7px', borderRadius: 999, fontWeight: 600,
+              background: doneSubs === subtasks.length ? 'var(--color-accent-2-100)' : 'var(--color-neutral-100)',
+              color: doneSubs === subtasks.length ? 'var(--color-accent-2-700)' : 'var(--color-neutral-600)',
+            }}>
+              {doneSubs}/{subtasks.length}
+            </span>
+          )}
           <OrgTag className={orgPriorityTag(task.priority)}>{task.priority}</OrgTag>
           {onRollover && (
             <button
               type="button"
-              onClick={e => { e.preventDefault(); e.stopPropagation(); onRollover() }}
+              onClick={e => { e.stopPropagation(); onRollover() }}
               className="text-organic-accent hover:bg-organic-accent-100 transition-colors"
               style={{ fontSize: 12, paddingInline: 'var(--space-1)', borderRadius: 999, fontFamily: 'var(--font-heading)', fontWeight: 400 }}
             >
               → Tomorrow
             </button>
           )}
+          {hasSubs && (
+            <span style={{ fontSize: 10, color: 'var(--color-neutral-400)', userSelect: 'none' }}>
+              {expanded ? '▲' : '▼'}
+            </span>
+          )}
         </div>
       </div>
+
+      {hasSubs && expanded && (
+        <div style={{
+          borderTop: '1px solid var(--color-divider)',
+          background: 'var(--color-surface)',
+          padding: 'var(--space-2) var(--space-3)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}>
+          {subtasks.map(s => (
+            <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+              <span style={{ color: 'var(--color-neutral-300)', fontSize: 11, flexShrink: 0, userSelect: 'none' }}>└</span>
+              <input
+                type="checkbox"
+                checked={s.is_completed}
+                onChange={() => onToggleSubtask?.(s.id, !s.is_completed)}
+                style={{ accentColor: 'var(--color-accent)', flexShrink: 0, cursor: 'pointer', width: 13, height: 13 }}
+              />
+              <span style={{
+                flex: 1, fontSize: 12, lineHeight: 1.3,
+                textDecoration: s.is_completed ? 'line-through' : 'none',
+                color: s.is_completed ? 'var(--color-neutral-500)' : 'var(--color-text)',
+              }}>
+                {s.title}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -237,7 +308,87 @@ function OrgClientRow({ client, idx }: { client: ClientSummary; idx: number }) {
 
 // ── Section panes ───────────────────────────────────────────
 
-function OrgTasksPane({ tasks, tomorrow, onToggle, onRollover, view, onAddTask, noMaxHeight }: {
+function OrgGoalsStrip({ goals }: { goals: GoalWithItems[] }) {
+  if (goals.length === 0) return null
+  return (
+    <div style={{ marginBottom: 'var(--space-3)', paddingBottom: 'var(--space-3)', borderBottom: '1px solid var(--color-divider)' }}>
+      <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-accent-2-700)', marginBottom: 'var(--space-2)' }}>
+        Goals · {goals.length}
+      </h6>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        {goals.map(g => {
+          const done  = g.goal_items.filter(i => i.is_completed).length
+          const total = g.goal_items.length
+          const pct   = total > 0 ? Math.round((done / total) * 100) : 0
+          return (
+            <div key={g.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: 13, fontWeight: 500, flex: 1, minWidth: 0, color: 'var(--color-text)' }}>{g.title}</span>
+                <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', flexShrink: 0 }}>{pct}%</span>
+              </div>
+              <div style={{ height: 4, background: 'var(--color-neutral-200)', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ height: '100%', background: 'var(--color-accent-2)', borderRadius: 999, width: `${pct}%`, transition: 'width 0.3s' }} />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function formatReminderTime(dt: string) {
+  return new Date(dt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+function OrgRemindersPane({ reminders, noMaxHeight }: { reminders: Reminder[]; noMaxHeight?: boolean }) {
+  const now = Date.now()
+  return (
+    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-neutral-700)' }}>
+        Reminders · {reminders.length}
+      </h6>
+      <p style={ITALIC_CAPTION}>This month.</p>
+      {reminders.length === 0 ? (
+        <p style={{ fontSize: 14, fontStyle: 'italic', color: 'var(--color-neutral-500)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+          No reminders this month
+        </p>
+      ) : (
+        <div
+          style={{
+            display: 'flex', flexDirection: 'column', gap: 'var(--space-2)',
+            maxHeight: noMaxHeight ? undefined : 280, overflowY: noMaxHeight ? 'visible' : 'auto',
+          }}
+        >
+          {reminders.map(r => {
+            const overdue = new Date(r.remind_at).getTime() < now
+            return (
+              <div
+                key={r.id}
+                style={{
+                  background: overdue ? 'var(--color-accent-100)' : 'var(--color-bg)',
+                  borderRadius: 'var(--radius-md)',
+                  border: overdue ? '1px solid var(--color-accent-300)' : '1px solid var(--color-divider)',
+                  padding: 'var(--space-2) var(--space-3)',
+                }}
+              >
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: 'var(--color-text)', wordBreak: 'break-word' }}>{r.title}</p>
+                {r.description && (
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-neutral-600)' }}>{r.description}</p>
+                )}
+                <p style={{ margin: '3px 0 0', fontSize: 11, fontWeight: 500, color: overdue ? 'var(--color-accent-700)' : 'var(--color-neutral-500)' }}>
+                  {overdue ? '⚠ ' : ''}{formatReminderTime(r.remind_at)}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OrgTasksPane({ tasks, tomorrow, onToggle, onRollover, view, onAddTask, noMaxHeight, onToggleSubtask, goals }: {
   tasks: TaskWithClient[]
   tomorrow: TaskWithClient[]
   onToggle: (id: string, status: Task['status']) => void
@@ -245,11 +396,14 @@ function OrgTasksPane({ tasks, tomorrow, onToggle, onRollover, view, onAddTask, 
   view: 'work' | 'personal'
   onAddTask?: () => void
   noMaxHeight?: boolean
+  onToggleSubtask?: (taskId: string, subtaskId: string, done: boolean) => void
+  goals?: GoalWithItems[]
 }) {
   const pending = tasks.filter(t => t.status !== 'done')
   const done    = tasks.filter(t => t.status === 'done')
   return (
     <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
+      {goals && goals.length > 0 && <OrgGoalsStrip goals={goals} />}
       <div className="flex items-center justify-between">
         <h6 style={{ ...SECTION_LABEL_BASE, color: 'var(--color-accent-700)' }}>
           Tasks due · {pending.length}
@@ -278,11 +432,11 @@ function OrgTasksPane({ tasks, tomorrow, onToggle, onRollover, view, onAddTask, 
         ) : (
           <>
             {pending.map(t => (
-              <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
+              <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} onToggleSubtask={onToggleSubtask ? (subId, d) => onToggleSubtask(t.id, subId, d) : undefined} />
             ))}
             {done.length > 0 && (
               <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--color-divider)' }}>
-                {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />)}
+                {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onToggleSubtask={onToggleSubtask ? (subId, d) => onToggleSubtask(t.id, subId, d) : undefined} />)}
               </div>
             )}
           </>
@@ -348,10 +502,11 @@ function OrgClientsPane({ clients }: { clients: ClientSummary[] }) {
   )
 }
 
-function OrgRelPane({ tasks, onToggle, onRollover }: {
+function OrgRelPane({ tasks, onToggle, onRollover, onToggleSubtask }: {
   tasks: TaskWithClient[]
   onToggle: (id: string, status: Task['status']) => void
   onRollover: (id: string) => void
+  onToggleSubtask?: (taskId: string, subtaskId: string, done: boolean) => void
 }) {
   const pending = tasks.filter(t => t.status !== 'done')
   const done    = tasks.filter(t => t.status === 'done')
@@ -368,11 +523,11 @@ function OrgRelPane({ tasks, onToggle, onRollover }: {
       ) : (
         <>
           {pending.map(t => (
-            <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} />
+            <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onRollover={() => onRollover(t.id)} onToggleSubtask={onToggleSubtask ? (subId, d) => onToggleSubtask(t.id, subId, d) : undefined} />
           ))}
           {done.length > 0 && (
             <div style={{ marginTop: 'var(--space-2)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--color-divider)' }}>
-              {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} />)}
+              {done.map(t => <OrgTaskCard key={t.id} task={t} onToggle={() => onToggle(t.id, t.status)} onToggleSubtask={onToggleSubtask ? (subId, d) => onToggleSubtask(t.id, subId, d) : undefined} />)}
             </div>
           )}
         </>
@@ -603,7 +758,16 @@ export default function Today() {
   const [loading, setLoading]             = useState(true)
   const [activePane, setActivePane]       = useState(0)
   const [showQuickAdd, setShowQuickAdd]   = useState(false)
+  const [goals, setGoals]                 = useState<GoalWithItems[]>([])
+  const [reminders, setReminders]         = useState<Reminder[]>([])
+  const [philosophyNudge, setPhilosophyNudge] = useState<{
+    newCount: number; newestReflId: string | null; latestVersionNum: number | null
+  } | null>(null)
+  const [nudgeDismissedRef, setNudgeDismissedRef] = useState(() =>
+    localStorage.getItem('philosophy_nudge_dismissed_ref')
+  )
   const scrollRef                         = useRef<HTMLDivElement>(null)
+  const navigate                          = useNavigate()
 
   useEffect(() => {
     if (!user) return
@@ -612,18 +776,38 @@ export default function Today() {
 
   async function fetchAll() {
     setLoading(true)
-    const [tasksRes, habitsRes, logsRes, upcomingRes, clientsRes] = await Promise.all([
-      supabase.from('tasks').select('*, clients(name, company)')
+    const [tasksRes, habitsRes, logsRes, upcomingRes, clientsRes, goalsRes, remindersRes, philVerRes, philReflRes] = await Promise.all([
+      supabase.from('tasks').select('*, clients(name, company), task_subtasks(id, title, is_completed, completed_at, order_index)')
         .or(`due_date.lte.${TODAY},due_date.is.null`)
         .or(`status.neq.done,completed_at.gte.${TODAY}T00:00:00`)
         .order('due_date', { ascending: true }),
       supabase.from('habits').select('*').eq('is_active', true).order('created_at', { ascending: true }),
       supabase.from('habit_logs').select('*').eq('completed_at', TODAY),
-      supabase.from('tasks').select('*, clients(name, company)')
+      supabase.from('tasks').select('*, clients(name, company), task_subtasks(id, title, is_completed, completed_at, order_index)')
         .eq('due_date', TOMORROW)
         .neq('status', 'done')
         .order('due_date', { ascending: true }),
       supabase.from('clients').select('id, name, poc_status').order('name'),
+      supabase.from('goals')
+        .select('id, title, category, target_date, status, created_at, updated_at, user_id, description, goal_items(id, is_completed)')
+        .eq('status', 'active')
+        .or(`target_date.is.null,target_date.gte.${TODAY}`)
+        .order('created_at', { ascending: false }),
+      supabase.from('reminders')
+        .select('*')
+        .eq('is_sent', false)
+        .gte('remind_at', MONTH_START)
+        .lt('remind_at', MONTH_END)
+        .order('remind_at', { ascending: true }),
+      supabase.from('philosophy_versions')
+        .select('version_number, created_at')
+        .order('version_number', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from('philosophy_reflections')
+        .select('id, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
     ])
     setTasks((tasksRes.data ?? []) as TaskWithClient[])
     setUpcomingTasks((upcomingRes.data ?? []) as TaskWithClient[])
@@ -631,14 +815,34 @@ export default function Today() {
     const logs: HabitLog[] = logsRes.data ?? []
     setHabits(
       ((habitsRes.data ?? []) as Habit[])
-        .filter(h => h.days_of_week?.[TODAY_DOW])
+        .filter(h => h.days_of_week?.includes(TODAY_JS_DOW))
         .map(h => ({
           ...h,
           completed: logs.some(l => l.habit_id === h.id),
           logId: logs.find(l => l.habit_id === h.id)?.id,
         }))
     )
+    setGoals((goalsRes.data ?? []) as GoalWithItems[])
+    setReminders((remindersRes.data ?? []) as Reminder[])
+    const latestVer = philVerRes.data as { version_number: number; created_at: string } | null
+    const philRefList = (philReflRes.data ?? []) as { id: string; created_at: string }[]
+    const newCount = latestVer
+      ? philRefList.filter(r => r.created_at > latestVer.created_at).length
+      : 0
+    setPhilosophyNudge({
+      newCount,
+      newestReflId: philRefList[0]?.id ?? null,
+      latestVersionNum: latestVer?.version_number ?? null,
+    })
     setLoading(false)
+  }
+
+  function dismissPhilosophyNudge() {
+    const id = philosophyNudge?.newestReflId ?? null
+    if (id) {
+      localStorage.setItem('philosophy_nudge_dismissed_ref', id)
+      setNudgeDismissedRef(id)
+    }
   }
 
   async function toggleTask(id: string, current: Task['status']) {
@@ -674,7 +878,7 @@ export default function Today() {
       client_id: null,
       original_due_date: partial.due_date,
       rollover_count: 0,
-    }).select('*, clients(name, company)').single()
+    }).select('*, clients(name, company), task_subtasks(id, title, is_completed, completed_at, order_index)').single()
     if (data) setTasks(prev => [...prev, data as TaskWithClient])
   }
 
@@ -691,7 +895,41 @@ export default function Today() {
     await supabase.from('tasks').update({ due_date: TOMORROW, rollover_count: newCount }).eq('id', id)
   }
 
+  async function toggleSubtask(taskId: string, subtaskId: string, done: boolean) {
+    const completedAt = done ? new Date().toISOString() : null
+    setTasks(prev => prev.map(t => {
+      if (t.id !== taskId) return t
+      const newSubs = t.task_subtasks.map(s =>
+        s.id === subtaskId ? { ...s, is_completed: done, completed_at: completedAt } : s
+      )
+      const allDone = newSubs.length > 0 && newSubs.every(s => s.is_completed)
+      return {
+        ...t,
+        task_subtasks: newSubs,
+        status:       allDone ? 'done' : (t.status === 'done' ? 'todo' : t.status),
+        completed_at: allDone ? new Date().toISOString() : (t.status === 'done' ? null : t.completed_at),
+      }
+    }))
+    await supabase.from('task_subtasks').update({ is_completed: done, completed_at: completedAt }).eq('id', subtaskId)
+    setTasks(current => {
+      const task = current.find(t => t.id === taskId)
+      if (!task) return current
+      const allDone = task.task_subtasks.length > 0 && task.task_subtasks.every(s => s.is_completed)
+      void supabase.from('tasks').update({
+        status:       allDone ? 'done' : 'todo',
+        completed_at: allDone ? new Date().toISOString() : null,
+      }).eq('id', taskId)
+      return current
+    })
+  }
+
   // ── Derived ────────────────────────────────────────────────
+  const nudgeThreshold = parseInt(localStorage.getItem('philosophy_nudge_threshold') ?? '5', 10) || 5
+  const philosophyNudgeActive = philosophyNudge !== null
+    && philosophyNudge.newCount >= nudgeThreshold
+    && philosophyNudge.latestVersionNum !== null
+    && nudgeDismissedRef !== philosophyNudge.newestReflId
+
   const workTasks   = tasks.filter(t => t.category === 'work')
   const workPending = workTasks.filter(t => t.status !== 'done')
   const workHabits  = habits.filter(h => h.category === 'work')
@@ -706,6 +944,9 @@ export default function Today() {
 
   const workTomorrow = upcomingTasks.filter(t => t.category === 'work')
   const persTomorrow = upcomingTasks.filter(t => t.category === 'personal')
+
+  const workGoals = goals.filter(g => g.category === 'work')
+  const persGoals = goals.filter(g => g.category !== 'work')
 
   const statLine = loading
     ? DAY_LABEL
@@ -732,6 +973,9 @@ export default function Today() {
     scrollRef.current?.scrollTo({ left: 0 })
   }
 
+  // Exclude closed clients from the Today view
+  const activeClients = clients.filter(c => c.poc_status !== 'Closed Won' && c.poc_status !== 'Closed Lost')
+
   // ── Render ─────────────────────────────────────────────────
   return (
     <div className="flex flex-col min-h-full">
@@ -756,6 +1000,40 @@ export default function Today() {
           </div>
         </div>
 
+        {/* Philosophy nudge */}
+        {!loading && philosophyNudgeActive && (
+          <div style={{
+            margin: '0 var(--space-6) var(--space-3)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'calc(var(--radius-lg) * 1.15)',
+            background: 'var(--color-accent-2-100)',
+            border: '1px solid var(--color-accent-2-300)',
+            display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap',
+          }}>
+            <p style={{ margin: 0, flex: 1, fontSize: 13, color: 'var(--color-accent-2-800)', lineHeight: 1.5, minWidth: 200 }}>
+              <strong>{philosophyNudge!.newCount}</strong> new reflection{philosophyNudge!.newCount !== 1 ? 's' : ''} since Version {philosophyNudge!.latestVersionNum}. Time for a new philosophy version?
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexShrink: 0 }}>
+              <button
+                onClick={() => navigate('/philosophy')}
+                style={{
+                  fontSize: 12, fontWeight: 600, padding: '5px 14px', borderRadius: 999,
+                  background: 'var(--color-accent-2)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer',
+                }}
+              >
+                Go →
+              </button>
+              <button
+                onClick={dismissPhilosophyNudge}
+                title="Dismiss until next reflection"
+                style={{ fontSize: 16, lineHeight: 1, color: 'var(--color-accent-2-700)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Content grid */}
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-8)' }}>
@@ -763,17 +1041,19 @@ export default function Today() {
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 'var(--space-6)', padding: '0 var(--space-6) var(--space-8)' }}>
-            {/* Left — Tasks */}
+            {/* Left — Tasks + Goals */}
             <div style={CARD_STYLE}>
               <OrgTasksPane
                 tasks={view === 'work' ? workTasks : persTasks}
                 tomorrow={view === 'work' ? workTomorrow : persTomorrow}
                 onToggle={toggleTask} onRollover={rolloverTask}
                 view={view} onAddTask={() => setShowQuickAdd(true)}
+                onToggleSubtask={toggleSubtask}
+                goals={view === 'work' ? workGoals : persGoals}
               />
             </div>
 
-            {/* Right — Habits + Clients/Relationships */}
+            {/* Right — Habits + Clients/Relationships + Reminders */}
             <div className="flex flex-col" style={{ gap: 'var(--space-4)' }}>
               <div style={CARD_STYLE}>
                 <OrgHabitsPane
@@ -783,9 +1063,12 @@ export default function Today() {
               </div>
               <div style={CARD_STYLE}>
                 {view === 'work'
-                  ? <OrgClientsPane clients={clients} />
-                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} />
+                  ? <OrgClientsPane clients={activeClients} />
+                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} onToggleSubtask={toggleSubtask} />
                 }
+              </div>
+              <div style={CARD_STYLE}>
+                <OrgRemindersPane reminders={reminders} />
               </div>
             </div>
           </div>
@@ -809,6 +1092,39 @@ export default function Today() {
           </div>
         </div>
 
+        {/* Philosophy nudge */}
+        {!loading && philosophyNudgeActive && (
+          <div style={{
+            margin: '0 16px 8px',
+            padding: '10px 14px',
+            borderRadius: 'calc(var(--radius-lg) * 1.15)',
+            background: 'var(--color-accent-2-100)',
+            border: '1px solid var(--color-accent-2-300)',
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+          }}>
+            <p style={{ margin: 0, flex: 1, fontSize: 12, color: 'var(--color-accent-2-800)', lineHeight: 1.4, minWidth: 140 }}>
+              <strong>{philosophyNudge!.newCount}</strong> new reflection{philosophyNudge!.newCount !== 1 ? 's' : ''} since v{philosophyNudge!.latestVersionNum}. New philosophy version?
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              <button
+                onClick={() => navigate('/philosophy')}
+                style={{
+                  fontSize: 11, fontWeight: 600, padding: '4px 12px', borderRadius: 999,
+                  background: 'var(--color-accent-2)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer',
+                }}
+              >
+                Go →
+              </button>
+              <button
+                onClick={dismissPhilosophyNudge}
+                style={{ fontSize: 15, lineHeight: 1, color: 'var(--color-accent-2-700)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 5px' }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex-1 flex items-center justify-center">
             <p style={{ fontSize: 14, color: 'var(--color-neutral-500)', fontStyle: 'italic' }}>Loading…</p>
@@ -828,14 +1144,17 @@ export default function Today() {
                   tomorrow={view === 'work' ? workTomorrow : persTomorrow}
                   onToggle={toggleTask} onRollover={rolloverTask}
                   view={view} onAddTask={() => setShowQuickAdd(true)} noMaxHeight
+                  onToggleSubtask={toggleSubtask}
+                  goals={view === 'work' ? workGoals : persGoals}
                 />,
                 <OrgHabitsPane
                   habits={view === 'work' ? workHabits : persHabits}
                   view={view} onToggle={toggleHabit} noMaxHeight
                 />,
                 view === 'work'
-                  ? <OrgClientsPane clients={clients} />
-                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} />,
+                  ? <OrgClientsPane clients={activeClients} />
+                  : <OrgRelPane tasks={relTasks} onToggle={toggleTask} onRollover={rolloverTask} onToggleSubtask={toggleSubtask} />,
+                <OrgRemindersPane reminders={reminders} noMaxHeight />,
               ] as ReactNode[]).map((pane, i) => (
                 <div key={i} className="w-full snap-start" style={{ padding: '12px 16px 16px', flexShrink: 0, overflow: 'hidden' }}>
                   <div style={{ ...CARD_STYLE, minHeight: 'calc(100dvh - 260px)' }}>
@@ -847,7 +1166,7 @@ export default function Today() {
 
             {/* Dot indicators */}
             <div className="flex justify-center items-center gap-1.5 py-3 shrink-0">
-              {[0, 1, 2].map(i => (
+              {[0, 1, 2, 3].map(i => (
                 <button
                   key={i}
                   type="button"

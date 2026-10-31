@@ -11,29 +11,59 @@ const POC_STATUSES = [
   'Closed Won', 'Closed Lost', 'Nurture',
 ] as const
 
-const POC_COLORS: Record<string, string> = {
-  'Discovery':   'bg-blue-100 text-blue-700',
-  'Active POC':  'bg-indigo-100 text-indigo-700',
-  'POV':         'bg-purple-100 text-purple-700',
-  'Proposal':    'bg-amber-100 text-amber-700',
-  'Closed Won':  'bg-emerald-100 text-emerald-700',
-  'Closed Lost': 'bg-red-100 text-red-700',
-  'Nurture':     'bg-slate-100 text-slate-600',
+const AVATAR_PALETTES = [
+  { bg: 'bg-organic-accent-200',   text: 'text-organic-accent-800'   },
+  { bg: 'bg-organic-accent-2-200', text: 'text-organic-accent-2-800' },
+  { bg: 'bg-organic-neutral-200',  text: 'text-organic-neutral-800'  },
+]
+
+// Status tag displayed in card header row (border variant for Discovery is fine as a span)
+const ORG_POC: Record<string, string> = {
+  'Active POC':  'bg-organic-accent-100 text-organic-accent-800',
+  'POV':         'bg-organic-accent-100 text-organic-accent-800',
+  'Proposal':    'bg-organic-neutral-100 text-organic-neutral-800',
+  'Closed Won':  'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Nurture':     'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Closed Lost': 'bg-organic-neutral-200 text-organic-neutral-700',
+  'Discovery':   'border border-organic-accent text-organic-accent',
+}
+
+// Stage selector active state — background-only (no border class so inline border:none works cleanly)
+const STAGE_ACTIVE: Record<string, string> = {
+  'Discovery':   'bg-organic-accent-100 text-organic-accent-700',
+  'Active POC':  'bg-organic-accent-100 text-organic-accent-800',
+  'POV':         'bg-organic-accent-100 text-organic-accent-800',
+  'Proposal':    'bg-organic-neutral-100 text-organic-neutral-800',
+  'Closed Won':  'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Nurture':     'bg-organic-accent-2-100 text-organic-accent-2-800',
+  'Closed Lost': 'bg-organic-neutral-200 text-organic-neutral-700',
 }
 
 const EVENT_TYPES = [
   'call', 'milestone', 'stakeholder_update', 'task_completed', 'next_steps',
 ] as const
 
-const EVENT_META: Record<string, { label: string; color: string; dot: string }> = {
-  call:               { label: 'Call',               color: 'bg-sky-100 text-sky-700',          dot: 'bg-sky-500'       },
-  milestone:          { label: 'Milestone',           color: 'bg-emerald-100 text-emerald-700',  dot: 'bg-emerald-500'   },
-  stakeholder_update: { label: 'Stakeholder Update',  color: 'bg-purple-100 text-purple-700',    dot: 'bg-purple-500'    },
-  task_completed:     { label: 'Task Completed',      color: 'bg-indigo-100 text-indigo-700',    dot: 'bg-indigo-500'    },
-  next_steps:         { label: 'Next Steps',          color: 'bg-amber-100 text-amber-700',      dot: 'bg-amber-500'     },
+const EVENT_META: Record<string, { label: string; tagCls: string; dotColor: string }> = {
+  call:               { label: 'Call',               tagCls: 'bg-organic-accent-100 text-organic-accent-800',     dotColor: 'var(--color-accent)'       },
+  milestone:          { label: 'Milestone',           tagCls: 'bg-organic-accent-2-100 text-organic-accent-2-800', dotColor: 'var(--color-accent-2)'     },
+  stakeholder_update: { label: 'Stakeholder Update',  tagCls: 'bg-organic-accent-100 text-organic-accent-700',     dotColor: 'var(--color-accent-300)'   },
+  task_completed:     { label: 'Task Completed',      tagCls: 'bg-organic-accent-2-100 text-organic-accent-2-700', dotColor: 'var(--color-accent-2-400)' },
+  next_steps:         { label: 'Next Steps',          tagCls: 'bg-organic-neutral-100 text-organic-neutral-700',   dotColor: 'var(--color-neutral-400)'  },
 }
 
 const TODAY = new Date().toISOString().split('T')[0]
+
+const INPUT_STYLE: React.CSSProperties = {
+  fontSize: 13,
+  padding: '7px 12px',
+  borderRadius: 999,
+  border: '1px solid var(--color-divider)',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+  outline: 'none',
+  width: '100%',
+  boxSizing: 'border-box',
+}
 
 // ── AI Summary Modal ───────────────────────────────────────
 
@@ -49,38 +79,66 @@ function AiSummaryModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-4)' }}
+      onClick={onClose}
+    >
       <div
-        className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6"
+        style={{
+          background: 'var(--color-bg)',
+          borderRadius: 'calc(var(--radius-lg) * 1.15)',
+          boxShadow: 'var(--shadow-md, var(--shadow-sm))',
+          maxWidth: 520,
+          width: '100%',
+          padding: 'var(--space-5)',
+        }}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 'var(--space-4)', gap: 'var(--space-3)' }}>
           <div>
-            <h3 className="font-semibold text-slate-900">Salesforce Activity Log</h3>
-            <p className="text-xs text-slate-400 mt-0.5">AI-generated · ready to paste</p>
+            <h3 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontSize: 18, fontWeight: 400, color: 'var(--color-text)' }}>
+              Activity Log
+            </h3>
+            <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--color-neutral-500)' }}>AI-generated · ready to paste</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-lg leading-none">✕</button>
+          <button
+            onClick={onClose}
+            style={{ fontSize: 16, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', lineHeight: 1, padding: 4 }}
+          >
+            ✕
+          </button>
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-slate-400 text-sm">Generating summary…</div>
+          <div style={{ padding: 'var(--space-8)', textAlign: 'center', fontSize: 13, color: 'var(--color-neutral-400)' }}>
+            Generating summary…
+          </div>
         ) : (
           <>
-            <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-4 whitespace-pre-wrap">
+            <p style={{
+              fontSize: 13,
+              color: 'var(--color-text)',
+              lineHeight: 1.7,
+              background: 'var(--color-surface)',
+              borderRadius: 'var(--radius-md)',
+              padding: 'var(--space-4)',
+              whiteSpace: 'pre-wrap',
+              margin: 0,
+            }}>
               {text}
             </p>
-            <div className="flex justify-end gap-2 mt-4">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', marginTop: 'var(--space-4)' }}>
               <button
                 onClick={onClose}
-                className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2"
+                style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
               >
                 Close
               </button>
               <button
                 onClick={copy}
-                className="text-sm bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 transition-colors"
+                style={{ fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999, background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer' }}
               >
-                {copied ? '✓ Copied!' : 'Copy to Clipboard'}
+                {copied ? '✓ Copied!' : 'Copy'}
               </button>
             </div>
           </>
@@ -93,10 +151,11 @@ function AiSummaryModal({
 // ── Client card ────────────────────────────────────────────
 
 function ClientCard({
-  client, userId, onStatusChange, onDelete,
+  client, userId, idx, onStatusChange, onDelete,
 }: {
   client: Client
   userId: string
+  idx: number
   onStatusChange: (id: string, status: string) => void
   onDelete: (id: string) => void
 }) {
@@ -275,81 +334,127 @@ function ClientCard({
   }
 
   const pocStatus = client.poc_status ?? 'Discovery'
+  const pal = AVATAR_PALETTES[idx % AVATAR_PALETTES.length]
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+    <div style={{ background: 'var(--color-surface)', borderRadius: 'calc(var(--radius-lg) * 1.15)', boxShadow: 'var(--shadow-sm)', overflow: 'hidden' }}>
+
       {/* ── Card header ── */}
       <button
         onClick={toggle}
-        className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 text-left transition-colors"
+        className="hover:bg-organic-neutral-100 transition-colors"
+        style={{ width: '100%', textAlign: 'left', padding: 'var(--space-3) var(--space-4)', background: 'none', border: 'none', cursor: 'pointer' }}
       >
-        <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-          <span className="text-sm font-bold text-indigo-700">
-            {client.name[0].toUpperCase()}
-          </span>
-        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold text-slate-900 text-sm">{client.name}</span>
-            {client.company && (
-              <span className="text-xs text-slate-400">· {client.company}</span>
+          {/* Avatar */}
+          <div
+            className={`flex items-center justify-center shrink-0 font-semibold ${pal.bg} ${pal.text}`}
+            style={{ width: 40, height: 40, borderRadius: '50%', fontSize: 15 }}
+          >
+            {client.name[0].toUpperCase()}
+          </div>
+
+          {/* Name + contact info */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text)', lineHeight: 1.3 }}>
+                {client.name}
+              </span>
+              {client.company && (
+                <span style={{ fontSize: 12, color: 'var(--color-neutral-500)' }}>· {client.company}</span>
+              )}
+            </div>
+            {(client.email || client.phone) && (
+              <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-neutral-400)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {[client.email, client.phone].filter(Boolean).join(' · ')}
+              </p>
             )}
           </div>
-          {(client.email || client.phone) && (
-            <p className="text-xs text-slate-400 mt-0.5 truncate">
-              {[client.email, client.phone].filter(Boolean).join(' · ')}
-            </p>
-          )}
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${POC_COLORS[pocStatus] ?? 'bg-slate-100 text-slate-600'}`}>
-            {pocStatus}
-          </span>
-          <span className="text-slate-300 text-xs">{expanded ? '▲' : '▼'}</span>
+          {/* Status tag + chevron */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <span
+              className={ORG_POC[pocStatus] ?? 'bg-organic-neutral-100 text-organic-neutral-700'}
+              style={{ fontSize: 11, padding: '3px 10px', borderRadius: 999, fontWeight: 600, whiteSpace: 'nowrap' }}
+            >
+              {pocStatus}
+            </span>
+            <span style={{ fontSize: 10, color: 'var(--color-neutral-400)' }}>{expanded ? '▲' : '▼'}</span>
+          </div>
         </div>
       </button>
 
       {/* ── Expanded section ── */}
       {expanded && (
-        <div className="border-t border-slate-100">
+        <div style={{ borderTop: '1px solid var(--color-divider)' }}>
 
           {/* Stage selector + Delete */}
-          <div className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Stage</span>
+          <div style={{
+            padding: 'var(--space-3) var(--space-4)',
+            background: 'var(--color-bg)',
+            borderBottom: '1px solid var(--color-divider)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--space-2)',
+            flexWrap: 'wrap',
+          }}>
+            <span style={{
+              fontSize: 11,
+              fontFamily: 'var(--font-heading)',
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: 'var(--color-neutral-400)',
+              flexShrink: 0,
+            }}>
+              Stage
+            </span>
             {POC_STATUSES.map(s => (
               <button
                 key={s}
                 onClick={() => updateStatus(s)}
-                className={`text-xs px-2.5 py-1 rounded-full font-medium transition-all ${
-                  pocStatus === s
-                    ? POC_COLORS[s]
-                    : 'bg-white border border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600'
-                }`}
+                className={pocStatus === s
+                  ? (STAGE_ACTIVE[s] ?? 'bg-organic-neutral-100 text-organic-neutral-800')
+                  : 'bg-organic-neutral-100 text-organic-neutral-500 hover:bg-organic-neutral-200 transition-colors'}
+                style={{
+                  fontSize: 11,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontWeight: pocStatus === s ? 600 : 400,
+                }}
               >
                 {s}
               </button>
             ))}
             <button
               onClick={deleteClient}
-              className="ml-auto text-xs text-red-400 hover:text-red-600 transition-colors shrink-0 font-medium"
+              style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-accent-600)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, padding: '3px 0' }}
+              onMouseEnter={e => (e.currentTarget.style.color = '#b91c1c')}
+              onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-accent-600)')}
             >
-              Delete client
+              Delete
             </button>
           </div>
 
           {/* Tab bar */}
-          <div className="flex border-b border-slate-100">
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--color-divider)' }}>
             {(['timeline', 'stakeholders'] as const).map(tab => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === tab
-                    ? 'border-indigo-500 text-indigo-700'
-                    : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
+                style={{
+                  padding: 'var(--space-3) var(--space-4)',
+                  fontSize: 13,
+                  fontWeight: activeTab === tab ? 600 : 400,
+                  border: 'none',
+                  borderBottom: activeTab === tab ? '2px solid var(--color-accent)' : '2px solid transparent',
+                  background: 'none',
+                  cursor: 'pointer',
+                  color: activeTab === tab ? 'var(--color-accent)' : 'var(--color-neutral-500)',
+                  transition: 'color 0.12s',
+                }}
               >
                 {tab === 'timeline' ? 'Timeline' : 'Stakeholders'}
               </button>
@@ -358,17 +463,23 @@ function ClientCard({
 
           {/* Tab content */}
           {loadingDetail ? (
-            <div className="px-5 py-10 text-center text-sm text-slate-400">Loading…</div>
+            <div style={{ padding: 'var(--space-8)', textAlign: 'center', fontSize: 13, color: 'var(--color-neutral-400)' }}>
+              Loading…
+            </div>
 
           ) : activeTab === 'timeline' ? (
             /* ── Timeline tab ── */
-            <div className="p-4">
-              {/* Action bar — Log Event and Generate Summary are independent */}
-              <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <div style={{ padding: 'var(--space-4)' }}>
+
+              {/* Action buttons — Log Event and Generate Summary are independent */}
+              <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
                 {!showLogForm && (
                   <button
                     onClick={() => setShowLogForm(true)}
-                    className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
+                    style={{
+                      fontSize: 13, fontWeight: 600, padding: '7px 16px', borderRadius: 999,
+                      background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer',
+                    }}
                   >
                     + Log Event
                   </button>
@@ -376,7 +487,11 @@ function ClientCard({
                 {events.length > 0 && (
                   <button
                     onClick={generateSummary}
-                    className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-200 transition-colors"
+                    style={{
+                      fontSize: 13, fontWeight: 500, padding: '7px 16px', borderRadius: 999,
+                      background: 'var(--color-bg)', color: 'var(--color-text)',
+                      border: '1px solid var(--color-divider)', cursor: 'pointer',
+                    }}
                   >
                     Generate Summary
                   </button>
@@ -385,12 +500,21 @@ function ClientCard({
 
               {/* Log event form */}
               {showLogForm && (
-                <div className="mb-5 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                  <div className="flex gap-3 flex-wrap">
+                <div style={{
+                  marginBottom: 'var(--space-5)',
+                  padding: 'var(--space-4)',
+                  background: 'var(--color-bg)',
+                  borderRadius: 'calc(var(--radius-lg) * 1.15)',
+                  border: '1px solid var(--color-divider)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--space-3)',
+                }}>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <select
                       value={logForm.event_type}
                       onChange={e => setLogForm(f => ({ ...f, event_type: e.target.value }))}
-                      className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
+                      style={{ ...INPUT_STYLE, width: 'auto', flex: 1, minWidth: 140 }}
                     >
                       {EVENT_TYPES.map(t => (
                         <option key={t} value={t}>{EVENT_META[t].label}</option>
@@ -400,7 +524,7 @@ function ClientCard({
                       type="date"
                       value={logForm.event_date}
                       onChange={e => setLogForm(f => ({ ...f, event_date: e.target.value }))}
-                      className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      style={{ ...INPUT_STYLE, width: 'auto', flex: 1, minWidth: 130 }}
                     />
                   </div>
                   <input
@@ -408,32 +532,48 @@ function ClientCard({
                     placeholder="Event title *"
                     value={logForm.title}
                     onChange={e => setLogForm(f => ({ ...f, title: e.target.value }))}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    style={INPUT_STYLE}
                   />
                   <textarea
                     placeholder="Notes (outcome, discussion points…)"
                     value={logForm.notes}
                     onChange={e => setLogForm(f => ({ ...f, notes: e.target.value }))}
                     rows={3}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                    style={{
+                      fontSize: 13,
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-divider)',
+                      background: 'var(--color-bg)',
+                      color: 'var(--color-text)',
+                      outline: 'none',
+                      resize: 'none',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                    }}
                   />
                   <input
                     placeholder="Stakeholders (e.g. John Smith, Jane Doe)"
                     value={logForm.stakeholders}
                     onChange={e => setLogForm(f => ({ ...f, stakeholders: e.target.value }))}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    style={INPUT_STYLE}
                   />
-                  <div className="flex gap-2 justify-end">
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                     <button
                       onClick={() => setShowLogForm(false)}
-                      className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2"
+                      style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
                     >
                       Cancel
                     </button>
                     <button
                       onClick={saveEvent}
                       disabled={saving || !logForm.title.trim()}
-                      className="text-sm bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                      style={{
+                        fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999,
+                        background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none',
+                        cursor: saving || !logForm.title.trim() ? 'default' : 'pointer',
+                        opacity: saving || !logForm.title.trim() ? 0.5 : 1,
+                      }}
                     >
                       {saving ? 'Saving…' : 'Log Event'}
                     </button>
@@ -443,76 +583,109 @@ function ClientCard({
 
               {/* Timeline */}
               {events.length === 0 ? (
-                <p className="text-sm text-slate-400 italic py-4">No events logged yet. Use "+ Log Event" to record calls, milestones, and updates.</p>
+                <p style={{ fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', padding: 'var(--space-4) 0', margin: 0 }}>
+                  No events logged yet. Use "+ Log Event" to record calls, milestones, and updates.
+                </p>
               ) : (
-                <div className="space-y-0">
-                  {events.map((ev, i) => (
-                    <div key={ev.id} className="flex gap-3">
-                      <div className="flex flex-col items-center pt-1">
-                        <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${EVENT_META[ev.event_type]?.dot ?? 'bg-slate-400'}`} />
-                        {i < events.length - 1 && (
-                          <div className="w-px flex-1 bg-slate-100 my-1" />
-                        )}
-                      </div>
-                      <div className="pb-5 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${EVENT_META[ev.event_type]?.color ?? 'bg-slate-100 text-slate-600'}`}>
-                            {EVENT_META[ev.event_type]?.label ?? ev.event_type}
-                          </span>
-                          <span className="text-xs text-slate-400">{ev.event_date}</span>
+                <div>
+                  {events.map((ev, i) => {
+                    const meta = EVENT_META[ev.event_type]
+                    return (
+                      <div key={ev.id} style={{ display: 'flex', gap: 'var(--space-3)' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 3 }}>
+                          <div style={{ width: 10, height: 10, borderRadius: '50%', background: meta?.dotColor ?? 'var(--color-neutral-400)', flexShrink: 0 }} />
+                          {i < events.length - 1 && (
+                            <div style={{ width: 1, flex: 1, background: 'var(--color-divider)', margin: '4px 0' }} />
+                          )}
                         </div>
-                        <p className="text-sm font-medium text-slate-800">{ev.title}</p>
-                        {ev.notes && (
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">{ev.notes}</p>
-                        )}
-                        {ev.stakeholders && (
-                          <p className="text-xs text-slate-400 mt-1">
-                            <span className="font-medium">Stakeholders:</span> {ev.stakeholders}
-                          </p>
-                        )}
+                        <div style={{ paddingBottom: 'var(--space-4)', flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
+                            <span
+                              className={meta?.tagCls ?? 'bg-organic-neutral-100 text-organic-neutral-700'}
+                              style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, fontWeight: 500 }}
+                            >
+                              {meta?.label ?? ev.event_type}
+                            </span>
+                            <span style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{ev.event_date}</span>
+                          </div>
+                          <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{ev.title}</p>
+                          {ev.notes && (
+                            <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--color-neutral-500)', lineHeight: 1.5 }}>{ev.notes}</p>
+                          )}
+                          {ev.stakeholders && (
+                            <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--color-neutral-400)' }}>
+                              <span style={{ fontWeight: 500 }}>Stakeholders:</span> {ev.stakeholders}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
 
           ) : (
             /* ── Stakeholders tab ── */
-            <div className="p-4">
+            <div style={{ padding: 'var(--space-4)' }}>
               {showAddContact ? (
-                <div className="mb-4 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div style={{
+                  marginBottom: 'var(--space-4)',
+                  padding: 'var(--space-4)',
+                  background: 'var(--color-bg)',
+                  borderRadius: 'calc(var(--radius-lg) * 1.15)',
+                  border: '1px solid var(--color-divider)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--space-3)',
+                }}>
                   <input
                     autoFocus
                     placeholder="Name *"
                     value={contactForm.name}
                     onChange={e => setContactForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    style={INPUT_STYLE}
                   />
                   <input
                     placeholder="Role (e.g. Champion, Economic Buyer, Technical Evaluator)"
                     value={contactForm.role}
                     onChange={e => setContactForm(f => ({ ...f, role: e.target.value }))}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    style={INPUT_STYLE}
                   />
                   <textarea
                     placeholder="Notes"
                     value={contactForm.notes}
                     onChange={e => setContactForm(f => ({ ...f, notes: e.target.value }))}
                     rows={2}
-                    className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                    style={{
+                      fontSize: 13,
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-divider)',
+                      background: 'var(--color-bg)',
+                      color: 'var(--color-text)',
+                      outline: 'none',
+                      resize: 'none',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                    }}
                   />
-                  <div className="flex gap-2 justify-end">
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                     <button
                       onClick={() => setShowAddContact(false)}
-                      className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2"
+                      style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
                     >
                       Cancel
                     </button>
                     <button
                       onClick={saveContact}
                       disabled={!contactForm.name.trim()}
-                      className="text-sm bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                      style={{
+                        fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999,
+                        background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none',
+                        cursor: !contactForm.name.trim() ? 'default' : 'pointer',
+                        opacity: !contactForm.name.trim() ? 0.5 : 1,
+                      }}
                     >
                       Add Contact
                     </button>
@@ -521,41 +694,62 @@ function ClientCard({
               ) : (
                 <button
                   onClick={() => setShowAddContact(true)}
-                  className="mb-4 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
+                  style={{
+                    marginBottom: 'var(--space-4)',
+                    fontSize: 13, fontWeight: 600, padding: '7px 16px', borderRadius: 999,
+                    background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none', cursor: 'pointer',
+                  }}
                 >
                   + Add Contact
                 </button>
               )}
 
               {contacts.length === 0 ? (
-                <p className="text-sm text-slate-400 italic py-4">No contacts yet. Add stakeholders to track who's involved in this deal.</p>
+                <p style={{ fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic', padding: 'var(--space-2) 0', margin: 0 }}>
+                  No contacts yet. Add stakeholders to track who's involved in this deal.
+                </p>
               ) : (
-                <div className="space-y-2">
-                  {contacts.map(c => (
-                    <div
-                      key={c.id}
-                      className="flex items-start gap-3 px-4 py-3 rounded-xl border border-slate-100 bg-slate-50 group"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
-                        <span className="text-xs font-bold text-indigo-700">{c.name[0].toUpperCase()}</span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-800">{c.name}</p>
-                        {c.role && (
-                          <p className="text-xs text-indigo-600 font-medium mt-0.5">{c.role}</p>
-                        )}
-                        {c.notes && (
-                          <p className="text-xs text-slate-500 mt-0.5">{c.notes}</p>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => deleteContact(c.id)}
-                        className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-400 text-xs transition-opacity mt-0.5"
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                  {contacts.map((c, ci) => {
+                    const cPal = AVATAR_PALETTES[ci % AVATAR_PALETTES.length]
+                    return (
+                      <div
+                        key={c.id}
+                        className="group"
+                        style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)',
+                          padding: 'var(--space-3)',
+                          borderRadius: 'var(--radius-md)',
+                          background: 'var(--color-surface)',
+                        }}
                       >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
+                        <div
+                          className={`flex items-center justify-center shrink-0 font-semibold ${cPal.bg} ${cPal.text}`}
+                          style={{ width: 32, height: 32, borderRadius: '50%', fontSize: 13, marginTop: 1 }}
+                        >
+                          {c.name[0].toUpperCase()}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{c.name}</p>
+                          {c.role && (
+                            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-accent)', fontWeight: 500 }}>{c.role}</p>
+                          )}
+                          {c.notes && (
+                            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-neutral-500)' }}>{c.notes}</p>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => deleteContact(c.id)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity"
+                          style={{ fontSize: 12, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer', marginTop: 1 }}
+                          onMouseEnter={e => (e.currentTarget.style.color = '#ef4444')}
+                          onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -606,49 +800,116 @@ function AddClientForm({
   }
 
   return (
-    <div className="mb-5 p-5 bg-white rounded-2xl border border-slate-200 space-y-3">
-      <h3 className="font-semibold text-slate-800 text-sm">New Client</h3>
-      <div className="grid grid-cols-2 gap-3">
+    <div style={{
+      marginBottom: 'var(--space-4)',
+      padding: 'var(--space-4)',
+      background: 'var(--color-surface)',
+      borderRadius: 'calc(var(--radius-lg) * 1.15)',
+      boxShadow: 'var(--shadow-sm)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-3)',
+    }}>
+      <h3 style={{ margin: 0, fontSize: 15, fontFamily: 'var(--font-heading)', fontWeight: 400, color: 'var(--color-text)' }}>
+        New Client
+      </h3>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-2)' }}>
         <input
           autoFocus
           placeholder="Name *"
           value={form.name}
           onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
           onKeyDown={e => e.key === 'Enter' && save()}
-          className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         />
         <input
           placeholder="Company"
           value={form.company}
           onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
-          className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         />
         <input
           placeholder="Email"
           type="email"
           value={form.email}
           onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-          className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         />
         <input
           placeholder="Phone"
           value={form.phone}
           onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-          className="text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          style={INPUT_STYLE}
         />
       </div>
-      <div className="flex gap-2 justify-end">
-        <button onClick={onCancel} className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2">
+      <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+        <button
+          onClick={onCancel}
+          style={{ fontSize: 13, color: 'var(--color-neutral-500)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 12px' }}
+        >
           Cancel
         </button>
         <button
           onClick={save}
           disabled={!form.name.trim() || saving}
-          className="text-sm bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          style={{
+            fontSize: 13, fontWeight: 600, padding: '7px 18px', borderRadius: 999,
+            background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none',
+            cursor: !form.name.trim() || saving ? 'default' : 'pointer',
+            opacity: !form.name.trim() || saving ? 0.5 : 1,
+          }}
         >
           {saving ? 'Saving…' : 'Add Client'}
         </button>
       </div>
+    </div>
+  )
+}
+
+// ── Closed clients collapsible section ─────────────────────
+
+function ClosedSection({ title, clients, userId, tagCls, onStatusChange, onDelete }: {
+  title: string
+  clients: Client[]
+  userId: string
+  tagCls: string
+  onStatusChange: (id: string, status: string) => void
+  onDelete: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  if (clients.length === 0) return null
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="hover:bg-organic-neutral-100 transition-colors"
+        style={{
+          display: 'flex', alignItems: 'center', gap: 8, padding: 'var(--space-2) var(--space-3)',
+          background: 'var(--color-surface)', borderRadius: 'calc(var(--radius-lg) * 1.15)',
+          boxShadow: 'var(--shadow-sm)', border: 'none', cursor: 'pointer', width: '100%',
+        }}
+      >
+        <span className={tagCls} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, fontWeight: 600, flexShrink: 0 }}>
+          {title}
+        </span>
+        <span style={{ fontSize: 12, color: 'var(--color-neutral-500)', flex: 1, textAlign: 'left' }}>
+          {clients.length} client{clients.length !== 1 ? 's' : ''}
+        </span>
+        <svg
+          style={{ width: 16, height: 16, color: 'var(--color-neutral-400)', flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
+          viewBox="0 0 20 20" fill="currentColor"
+        >
+          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.09 1.03l-4.25 4.5a.75.75 0 01-1.09 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+        </svg>
+      </button>
+      {open && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          {clients.map((c, i) => (
+            <ClientCard key={c.id} client={c} userId={userId} idx={i} onStatusChange={onStatusChange} onDelete={onDelete} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -688,6 +949,10 @@ export default function Clients() {
     setClients(prev => prev.filter(c => c.id !== id))
   }
 
+  const activeClients = clients.filter(c => c.poc_status !== 'Closed Won' && c.poc_status !== 'Closed Lost')
+  const closedWon     = clients.filter(c => c.poc_status === 'Closed Won')
+  const closedLost    = clients.filter(c => c.poc_status === 'Closed Lost')
+
   const statusCounts = clients.reduce<Record<string, number>>((acc, c) => {
     const s = c.poc_status ?? 'Discovery'
     acc[s] = (acc[s] ?? 0) + 1
@@ -695,32 +960,42 @@ export default function Clients() {
   }, {})
 
   return (
-    <div className="p-8 max-w-3xl mx-auto">
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: 'var(--space-6) var(--space-4) var(--space-8)' }}>
+
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Clients</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {clients.length} client{clients.length !== 1 ? 's' : ''}
-          </p>
+      <div style={{ marginBottom: 'var(--space-5)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
+          <div>
+            <h1 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontSize: 28, fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+              Clients
+            </h1>
+            <p style={{ margin: '5px 0 0', fontSize: 13, color: 'var(--color-neutral-500)', lineHeight: 1.5 }}>
+              Every relationship, tracked as reliably as your work.
+            </p>
+          </div>
+          {!showAddForm && (
+            <button
+              onClick={() => setShowAddForm(true)}
+              style={{
+                fontSize: 13, fontWeight: 600, padding: '8px 18px', borderRadius: 999,
+                background: 'var(--color-accent)', color: 'var(--color-bg)', border: 'none',
+                cursor: 'pointer', flexShrink: 0,
+              }}
+            >
+              + Add Client
+            </button>
+          )}
         </div>
-        {!showAddForm && (
-          <button
-            onClick={() => setShowAddForm(true)}
-            className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
-          >
-            + Add Client
-          </button>
-        )}
       </div>
 
       {/* Pipeline summary bar */}
       {clients.length > 0 && (
-        <div className="mb-5 flex gap-2 flex-wrap">
+        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', marginBottom: 'var(--space-4)' }}>
           {POC_STATUSES.filter(s => statusCounts[s]).map(s => (
             <span
               key={s}
-              className={`text-xs px-2.5 py-1 rounded-full font-medium ${POC_COLORS[s]}`}
+              className={ORG_POC[s] ?? 'bg-organic-neutral-100 text-organic-neutral-700'}
+              style={{ fontSize: 11, padding: '3px 10px', borderRadius: 999, fontWeight: 500 }}
             >
               {s} · {statusCounts[s]}
             </span>
@@ -739,22 +1014,45 @@ export default function Clients() {
 
       {/* Client list */}
       {loading ? (
-        <div className="py-20 text-center text-slate-400 text-sm">Loading…</div>
+        <p style={{ padding: 'var(--space-8)', textAlign: 'center', fontSize: 13, color: 'var(--color-neutral-500)' }}>
+          Loading…
+        </p>
       ) : clients.length === 0 ? (
-        <div className="py-20 text-center">
-          <p className="text-slate-400 text-sm italic">No clients yet. Add your first client to get started.</p>
-        </div>
+        <p style={{ padding: 'var(--space-8)', textAlign: 'center', fontSize: 13, color: 'var(--color-neutral-500)', fontStyle: 'italic' }}>
+          No clients yet. Add your first client to get started.
+        </p>
       ) : (
-        <div className="space-y-3">
-          {clients.map(c => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          {activeClients.map((c, i) => (
             <ClientCard
               key={c.id}
               client={c}
               userId={user!.id}
+              idx={i}
               onStatusChange={handleStatusChange}
               onDelete={handleDelete}
             />
           ))}
+          {(closedWon.length > 0 || closedLost.length > 0) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginTop: activeClients.length > 0 ? 'var(--space-2)' : 0 }}>
+              <ClosedSection
+                title="Closed Won"
+                clients={closedWon}
+                userId={user!.id}
+                tagCls="bg-organic-accent-2-100 text-organic-accent-2-800"
+                onStatusChange={handleStatusChange}
+                onDelete={handleDelete}
+              />
+              <ClosedSection
+                title="Closed Lost"
+                clients={closedLost}
+                userId={user!.id}
+                tagCls="bg-organic-neutral-100 text-organic-neutral-700"
+                onStatusChange={handleStatusChange}
+                onDelete={handleDelete}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -61,49 +61,6 @@ function PriBadge({ p }: { p: Task['priority'] }) {
   )
 }
 
-// ── Flat task row ──────────────────────────────────────────────────
-function FlatTaskRow({ task, onToggle, onDelete }: {
-  task: TaskRow
-  onToggle: () => void
-  onDelete: () => void
-}) {
-  const done = task.status === 'done'
-  return (
-    <div
-      className="group hover:bg-organic-neutral-100 transition-colors"
-      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px var(--space-2)', borderRadius: 'var(--radius-sm)' }}
-    >
-      <input
-        type="checkbox"
-        checked={done}
-        onChange={onToggle}
-        style={{ accentColor: 'var(--color-accent)', flexShrink: 0 }}
-      />
-      <span style={{
-        flex: 1,
-        fontSize: 13,
-        textDecoration: done ? 'line-through' : 'none',
-        color: done ? 'var(--color-neutral-500)' : 'var(--color-text)',
-      }}>
-        {task.title}
-      </span>
-      {task.due_date && (
-        <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', flexShrink: 0 }}>{task.due_date}</span>
-      )}
-      <PriBadge p={task.priority} />
-      <button
-        onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 transition-opacity"
-        style={{ fontSize: 11, color: 'var(--color-neutral-400)', background: 'none', border: 'none', cursor: 'pointer' }}
-        onMouseEnter={e => (e.currentTarget.style.color = '#ef4444')}
-        onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-neutral-400)')}
-      >
-        ✕
-      </button>
-    </div>
-  )
-}
-
 // ── Add task form ──────────────────────────────────────────────────
 function AddTaskForm({ clients, defaultClientId, defaultCategory, onAdd, onCancel }: {
   clients: Client[]
@@ -185,13 +142,16 @@ function AddTaskForm({ clients, defaultClientId, defaultCategory, onAdd, onCance
 }
 
 // ── ClientGroup (Work tasks grouped by client) ─────────────────────
-function ClientGroup({ clientName, tasks, clients, onToggle, onDelete, onAdd }: {
+function ClientGroup({ clientName, tasks, clients, onToggle, onDelete, onAdd, onAddSubtask, onToggleSubtask, onDeleteSubtask }: {
   clientName: string
   tasks: TaskRow[]
   clients: Client[]
   onToggle: (task: TaskRow) => void
   onDelete: (id: string) => void
   onAdd: (t: Partial<Task>) => void
+  onAddSubtask: (taskId: string, title: string) => void
+  onToggleSubtask: (taskId: string, subtaskId: string, done: boolean) => void
+  onDeleteSubtask: (taskId: string, subtaskId: string) => void
 }) {
   const [open, setOpen]     = useState(true)
   const [adding, setAdding] = useState(false)
@@ -220,7 +180,15 @@ function ClientGroup({ clientName, tasks, clients, onToggle, onDelete, onAdd }: 
       {open && (
         <div style={{ borderTop: '1px solid var(--color-divider)', padding: 'var(--space-1) var(--space-2)' }}>
           {tasks.map(t => (
-            <FlatTaskRow key={t.id} task={t} onToggle={() => onToggle(t)} onDelete={() => onDelete(t.id)} />
+            <PersonalTaskCard
+              key={t.id}
+              task={t}
+              onToggle={() => onToggle(t)}
+              onDelete={() => onDelete(t.id)}
+              onAddSubtask={stitle => onAddSubtask(t.id, stitle)}
+              onToggleSubtask={(subId, done) => onToggleSubtask(t.id, subId, done)}
+              onDeleteSubtask={subId => onDeleteSubtask(t.id, subId)}
+            />
           ))}
           {adding
             ? <AddTaskForm clients={clients} defaultClientId={clientId} defaultCategory="work"
@@ -239,7 +207,7 @@ function ClientGroup({ clientName, tasks, clients, onToggle, onDelete, onAdd }: 
 }
 
 // ── FlatSection (Work unassigned + Relationship) ───────────────────
-function FlatSection({ title, tasks, category, clients, onToggle, onDelete, onAdd }: {
+function FlatSection({ title, tasks, category, clients, onToggle, onDelete, onAdd, onAddSubtask, onToggleSubtask, onDeleteSubtask }: {
   title: string
   tasks: TaskRow[]
   category: Task['category']
@@ -247,6 +215,9 @@ function FlatSection({ title, tasks, category, clients, onToggle, onDelete, onAd
   onToggle: (task: TaskRow) => void
   onDelete: (id: string) => void
   onAdd: (t: Partial<Task>) => void
+  onAddSubtask: (taskId: string, stitle: string) => void
+  onToggleSubtask: (taskId: string, subtaskId: string, done: boolean) => void
+  onDeleteSubtask: (taskId: string, subtaskId: string) => void
 }) {
   const [adding, setAdding] = useState(false)
 
@@ -274,7 +245,15 @@ function FlatSection({ title, tasks, category, clients, onToggle, onDelete, onAd
           </p>
         )}
         {tasks.map(t => (
-          <FlatTaskRow key={t.id} task={t} onToggle={() => onToggle(t)} onDelete={() => onDelete(t.id)} />
+          <PersonalTaskCard
+            key={t.id}
+            task={t}
+            onToggle={() => onToggle(t)}
+            onDelete={() => onDelete(t.id)}
+            onAddSubtask={stitle => onAddSubtask(t.id, stitle)}
+            onToggleSubtask={(subId, done) => onToggleSubtask(t.id, subId, done)}
+            onDeleteSubtask={subId => onDeleteSubtask(t.id, subId)}
+          />
         ))}
         {adding && (
           <AddTaskForm clients={clients} defaultCategory={category}
@@ -629,7 +608,7 @@ export default function TasksTab() {
     if (data) setTasks(prev => [data as TaskRow, ...prev])
   }
 
-  // ── Subtask CRUD (personal tasks only) ──────────────────────────
+  // ── Subtask CRUD ──────────────────────────────────────────────────
 
   async function addSubtask(taskId: string, title: string) {
     if (!user) return
@@ -736,6 +715,9 @@ export default function TasksTab() {
                 onToggle={toggleTask}
                 onDelete={deleteTask}
                 onAdd={addTask}
+                onAddSubtask={addSubtask}
+                onToggleSubtask={toggleSubtask}
+                onDeleteSubtask={deleteSubtask}
               />
             ))}
           </div>
@@ -749,6 +731,9 @@ export default function TasksTab() {
             onToggle={toggleTask}
             onDelete={deleteTask}
             onAdd={addTask}
+            onAddSubtask={addSubtask}
+            onToggleSubtask={toggleSubtask}
+            onDeleteSubtask={deleteSubtask}
           />
         </div>
       </div>
@@ -762,6 +747,9 @@ export default function TasksTab() {
         onToggle={toggleTask}
         onDelete={deleteTask}
         onAdd={addTask}
+        onAddSubtask={addSubtask}
+        onToggleSubtask={toggleSubtask}
+        onDeleteSubtask={deleteSubtask}
       />
 
       {/* Personal — with subtask support ────────────────────────── */}

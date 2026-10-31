@@ -423,7 +423,9 @@ Mention these connections by name when you find them.`
 type CardDef = {
   id: string
   title: string
-  subtitle: () => string
+  kicker: () => string
+  description: string
+  kickerColor?: string     // CSS var; defaults to neutral-500
   prompt: (ctx: string) => string
   range?: () => { start: string; end: string }
   contextFn?: () => Promise<string>
@@ -434,10 +436,12 @@ const CARDS: CardDef[] = [
   {
     id: 'week',
     title: 'Week in Review',
-    subtitle: () => {
+    kicker: () => {
       const { start, end } = getWeekRange()
       return `${shortDate(start)} – ${shortDate(end)}`
     },
+    description: 'Tasks, habits, rollover — what slipped and next week\'s focus.',
+    kickerColor: 'var(--color-accent)',
     contextFn: buildWeekContext,
     prompt: ctx => `You are Jonny Caron's productivity assistant. Write a tight Week in Review with four sections:
 
@@ -455,7 +459,9 @@ Write the Week in Review:`,
   {
     id: 'spare-time',
     title: 'I Have Spare Time',
-    subtitle: () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }),
+    kicker: () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }),
+    description: 'Three specific things worth doing with this unplanned window.',
+    kickerColor: 'var(--color-accent-2)',
     contextFn: buildSpareTimeContext,
     prompt: ctx => `You are Jonny Caron's productivity assistant. Jonny has unplanned free time right now. Give three precise recommendations:
 
@@ -472,7 +478,8 @@ Give the recommendations:`,
   {
     id: 'year',
     title: 'Year in Review',
-    subtitle: () => `${new Date().getFullYear()}`,
+    kicker: () => `${new Date().getFullYear()}`,
+    description: 'Key clients, goals advanced, skills developed — the full arc.',
     range: () => getRange('year'),
     prompt: ctx => `You are helping Jonny Caron, a senior UX designer/strategist, write a professional year-end review. Write 3–4 paragraphs covering: key client work and events delivered, major personal goals advanced, skills developed (connect journal skill-logs to client work where visible), and personal growth. Be specific — name clients, projects, and skills. Suitable for a performance review or LinkedIn post.
 ${SYNTHESIS_INSTRUCTION}
@@ -485,7 +492,8 @@ Write the year review:`,
   {
     id: 'month',
     title: 'Month in Review',
-    subtitle: () => new Date().toLocaleDateString('en', { month: 'long', year: 'numeric' }),
+    kicker: () => new Date().toLocaleDateString('en', { month: 'long', year: 'numeric' }),
+    description: 'What moved, what held, and momentum into next month.',
     range: () => getRange('month'),
     prompt: ctx => `Write a concise monthly progress summary (2–3 paragraphs) covering: what was delivered (name the tasks and client events), how habits held up, challenges navigated, and momentum going into next month. Note any visible pattern between mood and productivity this month.
 ${SYNTHESIS_INSTRUCTION}
@@ -498,7 +506,8 @@ Write the monthly review:`,
   {
     id: 'quarter',
     title: 'Quarter in Review',
-    subtitle: () => `Q${Math.floor(new Date().getMonth() / 3) + 1} ${new Date().getFullYear()}`,
+    kicker: () => `Q${Math.floor(new Date().getMonth() / 3) + 1} ${new Date().getFullYear()}`,
+    description: 'The 13-week story across tasks, clients, habits, and goals.',
     range: () => getRange('quarter'),
     prompt: ctx => `Write a professional quarterly review (2–3 paragraphs) covering: output delivered (specific tasks + client events), goal progress, habit consistency, and priorities for next quarter. Identify any cross-domain pattern — e.g. weeks with strong habit completion that correlated with high client output.
 ${SYNTHESIS_INSTRUCTION}
@@ -510,8 +519,10 @@ Write the quarterly review:`,
 
   {
     id: 'interview-accomplishments',
-    title: 'Interview: Accomplishments',
-    subtitle: () => 'Last 12 months',
+    title: 'Accomplishments',
+    kicker: () => 'Interview prep',
+    description: 'Five STAR-method stories from the last 12 months.',
+    kickerColor: 'var(--color-accent-2-700)',
     range: () => getRange('year'),
     prompt: ctx => `Based on the data below, write 5 strong accomplishments for a senior UX designer/strategist job interview using the STAR method (Situation, Task, Action, Result). Draw from client events, completed tasks, and journal skill-logs together — the best STAR stories often combine a client milestone with a skill developed and a challenge overcome in the same period.
 ${SYNTHESIS_INSTRUCTION}
@@ -523,8 +534,10 @@ Write 5 STAR accomplishments:`,
 
   {
     id: 'interview-challenge',
-    title: 'Interview: Challenge',
-    subtitle: () => 'Last 12 months',
+    title: 'Challenge',
+    kicker: () => 'Interview prep',
+    description: 'One "biggest challenge" answer, told honestly with outcome.',
+    kickerColor: 'var(--color-accent-2-700)',
     range: () => getRange('year'),
     prompt: ctx => `Based on the challenges logged below, write one strong "biggest challenge" interview answer using the STAR method. Look for a challenge in the journal that coincided with a demanding client period or a habit consistency dip — that kind of multi-front pressure makes the most credible and human interview stories.
 ${SYNTHESIS_INSTRUCTION}
@@ -536,8 +549,10 @@ Write the challenge answer:`,
 
   {
     id: 'interview-growth',
-    title: 'Interview: Growth',
-    subtitle: () => 'Last 12 months',
+    title: 'Growth',
+    kicker: () => 'Interview prep',
+    description: 'Professional development tied to specific client work.',
+    kickerColor: 'var(--color-accent-2-700)',
     range: () => getRange('year'),
     prompt: ctx => `Based on the skills and growth reflections logged below, write a compelling "professional development" interview answer. Connect journal skill entries to specific client work where visible — e.g. "I learned X in [month] and applied it to [client event]." That specificity is what separates strong growth stories from generic ones.
 ${SYNTHESIS_INSTRUCTION}
@@ -573,48 +588,125 @@ function ReviewCard({ card }: { card: CardDef }) {
     setLoading(false)
   }
 
+  const kickerColor = card.kickerColor ?? 'var(--color-neutral-500)'
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="px-4 md:px-5 py-3 md:py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold text-slate-900 text-sm truncate">{card.title}</h3>
-          <p className="text-xs text-slate-400 mt-0.5">{card.subtitle()}</p>
+    <div style={{
+      background: 'var(--color-surface)',
+      borderRadius: 'calc(var(--radius-lg) * 1.15)',
+      boxShadow: 'var(--shadow-sm)',
+      overflow: 'hidden',
+      display: 'flex',
+      flexDirection: 'column',
+    }}>
+      {/* Card top: kicker, title, description, generate button */}
+      <div style={{ padding: 'var(--space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        {/* Kicker */}
+        <p style={{
+          margin: 0,
+          fontSize: 11,
+          fontFamily: 'var(--font-heading)',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: kickerColor,
+          lineHeight: 1,
+        }}>
+          {card.kicker()}
+        </p>
+
+        {/* Title */}
+        <h3 style={{
+          margin: 0,
+          fontFamily: 'var(--font-heading)',
+          fontSize: 17,
+          fontWeight: 400,
+          color: 'var(--color-text)',
+          letterSpacing: '-0.01em',
+          lineHeight: 1.2,
+        }}>
+          {card.title}
+        </h3>
+
+        {/* Description */}
+        <p style={{
+          margin: 0,
+          fontSize: 12,
+          color: 'var(--color-neutral-500)',
+          lineHeight: 1.5,
+        }}>
+          {card.description}
+        </p>
+
+        {/* Generate button */}
+        <div style={{ paddingTop: 'var(--space-1)' }}>
+          <button
+            onClick={generate}
+            disabled={loading || !API_KEY_SET}
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              padding: '7px 18px',
+              borderRadius: 999,
+              background: 'var(--color-accent)',
+              color: 'var(--color-bg)',
+              border: 'none',
+              cursor: loading || !API_KEY_SET ? 'default' : 'pointer',
+              opacity: !API_KEY_SET ? 0.5 : 1,
+            }}
+          >
+            {loading ? 'Generating…' : content ? 'Regenerate' : 'Generate'}
+          </button>
         </div>
-        <button
-          onClick={generate}
-          disabled={loading || !API_KEY_SET}
-          className="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition-colors"
-        >
-          {loading ? 'Generating…' : content ? 'Regenerate' : 'Generate'}
-        </button>
       </div>
 
-      {/* Body */}
-      <div className="flex-1 px-4 md:px-5 py-4 min-h-28">
-        {loading && (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <svg className="animate-spin h-4 w-4 text-indigo-500 shrink-0" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
-            </svg>
-            Pulling data and generating…
-          </div>
-        )}
-        {error && (
-          <p className="text-sm text-red-600 bg-red-50 rounded-lg p-3 break-words">{error}</p>
-        )}
-        {!loading && !error && content && (
-          <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed break-words">{content}</p>
-        )}
-        {!loading && !error && !content && (
-          <p className="text-sm text-slate-400 italic">
-            {API_KEY_SET
-              ? 'Click Generate to create this review'
-              : 'Add VITE_ANTHROPIC_API_KEY to .env.local to enable'}
-          </p>
-        )}
-      </div>
+      {/* Generated content / loading / error — only rendered when there's something to show */}
+      {(loading || error || content) && (
+        <div style={{
+          borderTop: '1px solid var(--color-divider)',
+          padding: 'var(--space-4)',
+          background: 'var(--color-bg)',
+          flex: 1,
+        }}>
+          {loading && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--color-neutral-500)' }}>
+              <svg
+                className="animate-spin"
+                style={{ width: 16, height: 16, flexShrink: 0, color: 'var(--color-accent)' }}
+                viewBox="0 0 24 24"
+                fill="none"
+              >
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+              Pulling data and generating…
+            </div>
+          )}
+          {error && (
+            <div style={{
+              background: 'var(--color-accent-100)',
+              border: '1px solid var(--color-accent-200)',
+              borderRadius: 'var(--radius-md)',
+              padding: 'var(--space-3)',
+            }}>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--color-accent-800)', wordBreak: 'break-word' }}>
+                {error}
+              </p>
+            </div>
+          )}
+          {!loading && !error && content && (
+            <p style={{
+              margin: 0,
+              fontSize: 13,
+              color: 'var(--color-text)',
+              whiteSpace: 'pre-wrap',
+              lineHeight: 1.7,
+              wordBreak: 'break-word',
+            }}>
+              {content}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -622,21 +714,43 @@ function ReviewCard({ card }: { card: CardDef }) {
 // ── Page ───────────────────────────────────────────────────────────
 export default function Review360() {
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto">
-      <div className="mb-5 md:mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">360 Review</h1>
-        <p className="text-sm text-slate-500 mt-0.5">AI-generated reviews synthesised across tasks, clients, habits and journal</p>
+    <div style={{ maxWidth: 1024, margin: '0 auto', padding: 'var(--space-6) var(--space-4) var(--space-8)' }}>
+
+      {/* Page header */}
+      <div style={{ marginBottom: 'var(--space-5)' }}>
+        <h1 style={{ margin: 0, fontFamily: 'var(--font-heading)', fontSize: 28, fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+          A first draft, so you're not starting blank.
+        </h1>
+        <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--color-neutral-500)', lineHeight: 1.5 }}>
+          Synthesised across tasks, clients, habits, and journal — ready to edit.
+        </p>
       </div>
 
+      {/* API key warning */}
       {!API_KEY_SET && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 md:px-5 py-4 mb-5 md:mb-6 text-sm text-amber-800">
-          <strong>Claude API key not set.</strong> Add{' '}
-          <code className="font-mono bg-amber-100 px-1 rounded">VITE_ANTHROPIC_API_KEY=sk-ant-…</code>{' '}
-          to your <code className="font-mono bg-amber-100 px-1 rounded">.env.local</code> file and restart the dev server.
+        <div style={{
+          background: 'var(--color-accent-100)',
+          border: '1px solid var(--color-accent-200)',
+          borderRadius: 'calc(var(--radius-lg) * 1.15)',
+          padding: 'var(--space-4)',
+          marginBottom: 'var(--space-4)',
+          fontSize: 13,
+          color: 'var(--color-accent-800)',
+        }}>
+          <strong>Claude API key not set.</strong>{' '}Add{' '}
+          <code style={{ fontFamily: 'monospace', background: 'var(--color-accent-200)', padding: '1px 5px', borderRadius: 4 }}>
+            VITE_ANTHROPIC_API_KEY=sk-ant-…
+          </code>{' '}
+          to your{' '}
+          <code style={{ fontFamily: 'monospace', background: 'var(--color-accent-200)', padding: '1px 5px', borderRadius: 4 }}>
+            .env.local
+          </code>{' '}
+          file and restart the dev server.
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+      {/* 3-column card grid — stacks to 1 column on mobile */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {CARDS.map(card => <ReviewCard key={card.id} card={card} />)}
       </div>
     </div>

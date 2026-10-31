@@ -8,6 +8,8 @@ import Journal from './pages/Journal'
 import History from './pages/History'
 import Review360 from './pages/Review360'
 import Clients from './pages/Clients'
+import Philosophy from './pages/Philosophy'
+import Financial from './pages/Financial'
 
 function ProtectedLayout() {
   const { user, loading } = useAuth()
@@ -29,7 +31,9 @@ function App() {
             <Route path="journal" element={<Journal />} />
             <Route path="history" element={<History />} />
             <Route path="review"  element={<Review360 />} />
-            <Route path="clients" element={<Clients />} />
+            <Route path="clients"    element={<Clients />}    />
+            <Route path="philosophy" element={<Philosophy />} />
+            <Route path="financial"  element={<Financial />}  />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
