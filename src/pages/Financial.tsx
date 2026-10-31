@@ -546,6 +546,7 @@ export default function Financial() {
     elapsedSeconds,
     audioLevel,
     retryField,
+    retryReason,
     retryTranscribe,
     errorField,
     errorMessage,
@@ -1012,6 +1013,7 @@ export default function Financial() {
                   elapsedSeconds={isRecordingEntry ? elapsedSeconds : 0}
                   audioLevel={isRecordingEntry ? audioLevel : 0}
                   isRetry={retryField === JOURNAL_FIELD}
+                  retryReason={retryField === JOURNAL_FIELD ? retryReason : null}
                   isError={errorField === JOURNAL_FIELD}
                   errorMessage={errorField === JOURNAL_FIELD ? errorMessage : null}
                   onStart={() => startRecording(JOURNAL_FIELD, text => {

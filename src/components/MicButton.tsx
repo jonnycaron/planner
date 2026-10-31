@@ -44,6 +44,7 @@ export function MicButton({
   isError = false,
   errorMessage,
   isRetry = false,
+  retryReason,
   onStart,
   onStop,
   onRetry,
@@ -55,6 +56,7 @@ export function MicButton({
   isError?:        boolean
   errorMessage?:   string | null
   isRetry?:        boolean
+  retryReason?:    string | null
   onStart:         () => void
   onStop:          () => void
   onRetry?:        () => void
@@ -107,23 +109,30 @@ export function MicButton({
   // ── Retry only ──
   if (isRetry) {
     return (
-      <button
-        type="button"
-        onClick={onRetry}
-        title="Transcription failed — tap to retry without re-recording"
-        style={{
-          display: 'flex', alignItems: 'center', gap: 5,
-          padding: '4px 10px', borderRadius: 999,
-          fontSize: 12, fontWeight: 500,
-          background: 'var(--color-accent-100)',
-          color: 'var(--color-accent-800)',
-          border: '1px solid var(--color-accent-300)',
-          cursor: 'pointer',
-        }}
-      >
-        <span style={{ fontSize: 13, lineHeight: 1 }}>↺</span>
-        Retry transcription
-      </button>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
+        {retryReason && (
+          <span style={{ fontSize: 11, color: 'var(--color-neutral-500)', lineHeight: 1.4 }}>
+            {retryReason}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onRetry}
+          title="Tap to retry transcription without re-recording"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 5,
+            padding: '4px 10px', borderRadius: 999,
+            fontSize: 12, fontWeight: 500,
+            background: 'var(--color-accent-100)',
+            color: 'var(--color-accent-800)',
+            border: '1px solid var(--color-accent-300)',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ fontSize: 13, lineHeight: 1 }}>↺</span>
+          Retry transcription
+        </button>
+      </div>
     )
   }
 

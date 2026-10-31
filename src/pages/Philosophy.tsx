@@ -792,6 +792,7 @@ export default function Philosophy() {
     elapsedSeconds,
     audioLevel,
     retryField,
+    retryReason,
     retryTranscribe,
     errorField,
     errorMessage,
@@ -1381,6 +1382,7 @@ export default function Philosophy() {
                   elapsedSeconds={isRecordingRef ? elapsedSeconds : 0}
                   audioLevel={isRecordingRef ? audioLevel : 0}
                   isRetry={retryField === REFLECTION_FIELD}
+                  retryReason={retryField === REFLECTION_FIELD ? retryReason : null}
                   isError={errorField === REFLECTION_FIELD}
                   errorMessage={errorField === REFLECTION_FIELD ? errorMessage : null}
                   onStart={() => startRecording(REFLECTION_FIELD, text => {

@@ -124,6 +124,7 @@ export default function Journal() {
     elapsedSeconds,
     audioLevel,
     retryField,
+    retryReason,
     retryTranscribe,
     errorField,
     errorMessage,
@@ -285,6 +286,7 @@ export default function Journal() {
                     elapsedSeconds={isRecordingThis ? elapsedSeconds : 0}
                     audioLevel={isRecordingThis ? audioLevel : 0}
                     isRetry={retryField === key}
+                    retryReason={retryField === key ? retryReason : null}
                     isError={errorField === key}
                     errorMessage={errorField === key ? errorMessage : null}
                     onStart={() => startRecording(key, text => appendToField(key, text))}

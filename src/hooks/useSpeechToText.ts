@@ -132,6 +132,7 @@ export function useSpeechToText() {
   const [elapsedSeconds,  setElapsedSeconds]  = useState(0)
   const [audioLevel,      setAudioLevel]      = useState(0)
   const [retryField,      setRetryField]      = useState<string | null>(null)
+  const [retryReason,     setRetryReason]     = useState<string | null>(null)
   const [errorField,      setErrorField]      = useState<string | null>(null)
   const [errorMessage,    setErrorMessage]    = useState<string | null>(null)
 
@@ -269,6 +270,7 @@ export function useSpeechToText() {
       retryMimeRef.current    = mimeType
       retryOnChunkRef.current = onChunk
       setRetryField(field)
+      setRetryReason('Upload failed')
       setProcessingField(null)
       console.warn('[Voice] Upload failed — blob kept in IDB for retry:', msg)
       return
@@ -301,6 +303,7 @@ export function useSpeechToText() {
       setProcessingField(null)
       setErrorField(null)
       setErrorMessage(null)
+      setRetryReason(null)
       if (retryFieldRef.current === field) {
         retryBlobRef.current    = null
         retryFieldRef.current   = null
@@ -309,14 +312,16 @@ export function useSpeechToText() {
         setRetryField(null)
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Transcription failed'
+      const raw = e instanceof Error ? e.message : 'Transcription failed'
+      const short = raw.length > 60 ? raw.slice(0, 57) + '…' : raw
       retryBlobRef.current    = blob
       retryFieldRef.current   = field
       retryMimeRef.current    = mimeType
       retryOnChunkRef.current = onChunk
       setRetryField(field)
+      setRetryReason(`Transcription failed: ${short}`)
       setProcessingField(null)
-      console.warn('[Voice] Transcription failed — blob kept in IDB for retry:', msg)
+      console.warn('[Voice] Transcription failed — blob kept in IDB for retry:', raw)
     }
   }
 
@@ -332,6 +337,7 @@ export function useSpeechToText() {
     const onChunk = freshOnChunk   ?? retryOnChunkRef.current
     if (!blob || !field || !mime || !onChunk) return
     setRetryField(null)
+    setRetryReason(null)
     await runTranscription(blob, field, onChunk, mime)
   }
 
@@ -453,6 +459,7 @@ export function useSpeechToText() {
         retryMimeRef.current    = entry.mimeType
         retryOnChunkRef.current = null   // caller must provide onChunk on retry
         setRetryField(entry.field)
+        setRetryReason('Unsent recording from previous session')
       }
     }).catch(() => {})
 
@@ -492,6 +499,7 @@ export function useSpeechToText() {
     elapsedSeconds,
     audioLevel,
     retryField,
+    retryReason,
     retryTranscribe,
     errorField,
     errorMessage,
