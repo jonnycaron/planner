@@ -1,5 +1,16 @@
 /// <reference types="node" />
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+// AI review proxy — proxies prompts to Anthropic Claude.
+// Auth: caller must supply a valid Supabase session token.  See _auth.ts.
+//
+// Note: VITE_ANTHROPIC_API_KEY should be renamed to ANTHROPIC_API_KEY (without
+// the VITE_ prefix) to prevent accidental client bundle injection if it ever
+// ends up in a .env file.  Rename in Vercel dashboard and update this file when
+// convenient.
+
+import { AuthError, verifyRequest, sendAuthError } from './_auth'
+
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const TIMEOUT_MS    = 60_000
 
@@ -12,13 +23,20 @@ export default async function handler(req: any, res: any) {
     return send(res, 405, { error: 'Method not allowed' })
   }
 
+  // ── Auth ──────────────────────────────────────────────────────────────────
+  try {
+    await verifyRequest(req)
+  } catch (err) {
+    if (err instanceof AuthError) return sendAuthError(res, err)
+    return send(res, 500, { error: 'Auth check failed unexpectedly' })
+  }
+
+  // ── Request ───────────────────────────────────────────────────────────────
   const prompt: unknown = req.body?.prompt
   if (!prompt || typeof prompt !== 'string') {
     return send(res, 400, { error: 'prompt field is required' })
   }
 
-  // VITE_* env vars are available server-side even though Vite bakes them
-  // into the client bundle at build time — on the server they're normal env vars.
   const apiKey = process.env.VITE_ANTHROPIC_API_KEY
   if (!apiKey) {
     return send(res, 500, { error: 'VITE_ANTHROPIC_API_KEY not configured on server' })
