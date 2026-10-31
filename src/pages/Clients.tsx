@@ -268,7 +268,7 @@ function ClientCard({
       const text = await generateReview(prompt)
       setAiText(text)
     } catch {
-      setAiText('Failed to generate summary. Check that VITE_ANTHROPIC_API_KEY is set.')
+      setAiText('Failed to generate summary.')
     }
     setAiLoading(false)
   }

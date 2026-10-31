@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { generateReview } from '../lib/claude'
 
-const API_KEY_SET = !!import.meta.env.VITE_ANTHROPIC_API_KEY
-
 // ── Helpers ────────────────────────────────────────────────────────
 function isoDate(d: Date) { return d.toISOString().split('T')[0] }
 
@@ -641,7 +639,7 @@ function ReviewCard({ card }: { card: CardDef }) {
         <div style={{ paddingTop: 'var(--space-1)' }}>
           <button
             onClick={generate}
-            disabled={loading || !API_KEY_SET}
+            disabled={loading}
             style={{
               fontSize: 13,
               fontWeight: 600,
@@ -650,8 +648,8 @@ function ReviewCard({ card }: { card: CardDef }) {
               background: 'var(--color-accent)',
               color: 'var(--color-bg)',
               border: 'none',
-              cursor: loading || !API_KEY_SET ? 'default' : 'pointer',
-              opacity: !API_KEY_SET ? 0.5 : 1,
+              cursor: loading ? 'default' : 'pointer',
+              opacity: 1,
             }}
           >
             {loading ? 'Generating…' : content ? 'Regenerate' : 'Generate'}
@@ -726,28 +724,6 @@ export default function Review360() {
         </p>
       </div>
 
-      {/* API key warning */}
-      {!API_KEY_SET && (
-        <div style={{
-          background: 'var(--color-accent-100)',
-          border: '1px solid var(--color-accent-200)',
-          borderRadius: 'calc(var(--radius-lg) * 1.15)',
-          padding: 'var(--space-4)',
-          marginBottom: 'var(--space-4)',
-          fontSize: 13,
-          color: 'var(--color-accent-800)',
-        }}>
-          <strong>Claude API key not set.</strong>{' '}Add{' '}
-          <code style={{ fontFamily: 'monospace', background: 'var(--color-accent-200)', padding: '1px 5px', borderRadius: 4 }}>
-            VITE_ANTHROPIC_API_KEY=sk-ant-…
-          </code>{' '}
-          to your{' '}
-          <code style={{ fontFamily: 'monospace', background: 'var(--color-accent-200)', padding: '1px 5px', borderRadius: 4 }}>
-            .env.local
-          </code>{' '}
-          file and restart the dev server.
-        </div>
-      )}
 
       {/* 3-column card grid — stacks to 1 column on mobile */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

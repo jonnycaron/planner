@@ -37,9 +37,9 @@ export default async function handler(req: any, res: any) {
     return send(res, 400, { error: 'prompt field is required' })
   }
 
-  const apiKey = process.env.VITE_ANTHROPIC_API_KEY
+  const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
-    return send(res, 500, { error: 'VITE_ANTHROPIC_API_KEY not configured on server' })
+    return send(res, 500, { error: 'ANTHROPIC_API_KEY not configured on server' })
   }
 
   let anthropicRes: Response
