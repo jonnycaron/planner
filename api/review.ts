@@ -9,7 +9,7 @@
 // ends up in a .env file.  Rename in Vercel dashboard and update this file when
 // convenient.
 
-import { AuthError, verifyRequest, sendAuthError } from './_auth'
+import { AuthError, verifyRequest, sendAuthError } from './_auth.js'
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const TIMEOUT_MS    = 60_000

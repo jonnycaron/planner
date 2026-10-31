@@ -26,7 +26,7 @@
 // to ANTHROPIC_API_KEY (without VITE_ prefix) to prevent accidental client
 // bundle injection if the var ever ends up in a .env file.
 
-import { AuthError, verifyRequest, sendAuthError } from './_auth'
+import { AuthError, verifyRequest, sendAuthError } from './_auth.js'
 
 const WHISPER_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const MAX_BYTES   = 25 * 1024 * 1024   // Whisper hard limit

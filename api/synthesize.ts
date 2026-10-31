@@ -8,7 +8,7 @@
 // the VITE_ prefix) to prevent accidental client bundle injection if it ever
 // ends up in a .env file.
 
-import { AuthError, verifyRequest, sendAuthError } from './_auth'
+import { AuthError, verifyRequest, sendAuthError } from './_auth.js'
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const TIMEOUT_MS    = 90_000
