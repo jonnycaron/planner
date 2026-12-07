@@ -10,6 +10,7 @@ import type {
 } from '../types/database'
 import { useSpeechToText } from '../hooks/useSpeechToText'
 import { MicButton } from '../components/MicButton'
+import { SavingsGoalSummary } from '../components/SavingsGoalSummary'
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -858,6 +859,9 @@ export default function Financial() {
         <PortfolioBreakdown accounts={accounts} totalAssets={totalAssets} totalLiabs={totalLiabs} />
 
       </div>
+
+      {/* ── Savings Goal Summary ────────────────────────────── */}
+      <SavingsGoalSummary accounts={accounts} />
 
       {/* ── Accounts ───────────────────────────────────────── */}
       <div style={CARD}>
