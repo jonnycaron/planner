@@ -1,24 +1,38 @@
-# SAVINGS-001 — Savings Goal Progress Summary
+# SAVINGS-001: Savings Goal Summary card
 
-**Branch:** `feature/savings-goal-progress`
+## Why
+Users with several savings goals have to open each account to see how they're doing. This card gives them one at-a-glance answer: "How close am I to my goals overall?"
 
 ## Background
+Users can already set a `target` on individual savings accounts. This ticket adds a Savings Goal Summary card to the Financial page that combines progress across all accounts with a target.
 
-Users can already set a `target` on individual savings accounts. We want a new **Savings Goal Summary** card in the Financial page that gives an at-a-glance view of progress across _all_ savings goals together.
+## Acceptance criteria
 
-## Acceptance Criteria
+### AC1: Aggregate progress
+When the user has one or more savings accounts with a target set, the card shows:
+- A progress bar showing `(total saved across goal accounts) / (total target across goal accounts)`, capped at 100%.
+- The values "£X saved of £Y total goal" and "Z% complete".
+- **Only accounts with a target count.** Savings accounts without a target don't add to the amount saved.
 
-**AC1 — Aggregate progress display**
-When a user has one or more savings accounts with a target set, the card shows:
-- A progress bar reflecting `(total saved across goal accounts) / (total target across goal accounts)`, capped at 100 %.
-- The numeric values: "£X saved of £Y total goal" and "Z% complete".
-- The percentage is computed only over accounts that have a target set; savings accounts _without_ a target do not inflate the numerator.
+*Example:* Account A has £200 towards an £800 target. Account B has £300 and no target.
+→ "£200 saved of £800 total goal", **25% complete**.
+*Cap example:* £1,200 saved towards a £1,000 target → bar and percentage show **100%**.
 
-**AC2 — Per-account breakdown sorted by progress**
-Below the aggregate bar, each savings account that has a target is listed with its own progress percentage. The list is ordered by progress descending — the account closest to its goal appears first.
+### AC2: Breakdown by account, sorted by progress
+Below the aggregate bar, each savings account **with a target** is listed with its own progress percentage, ordered by progress from highest to lowest. The account closest to its goal appears first. Accounts without a target aren't listed.
 
-**AC3 — Empty state**
-If the user has no savings accounts with a target set, the card displays:
+*Example:* accounts at 80%, 20% and 50% → listed as 80%, 50%, 20%.
+
+### AC3: Empty state
+If the user has no savings accounts with a target, the card shows:
 > "Set a target on a savings account to track your goal progress here."
 
-No progress bar or breakdown is shown in this state.
+No progress bar or breakdown is shown.
+
+## Out of scope
+Editing targets from the card, progress history or charts, notifications.
+
+## Definition of done
+- Every acceptance criterion, including each example above, is covered by at least one test assertion.
+- Type check and build pass.
+- Reviewed against this ticket, following the review guidelines in AGENTS.md.
